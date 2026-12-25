@@ -1,0 +1,266 @@
+import {
+  AssistantStarterResponse,
+  AuthResponse,
+  CallSession,
+  CallSyncResponse,
+  CallTurnEvent,
+  FamilyMember,
+  FamilyMemberInput,
+  LanguageCode,
+  LoginInput,
+  MemoryEntry,
+  RegisterInput,
+  Reminder,
+  ReminderCadence,
+  SystemStatus,
+  UserProfile,
+  VoiceTurnResult,
+} from "./types";
+
+function getApiBase(): string {
+  if (process.env.NEXT_PUBLIC_API_URL) {
+    return process.env.NEXT_PUBLIC_API_URL.replace(/\/$/, "");
+  }
+  if (typeof window !== "undefined") {
+    return "";
+  }
+  return "http://127.0.0.1:8000";
+}
+
+export function getWsBase(): string {
+  if (process.env.NEXT_PUBLIC_WS_URL) {
+    return process.env.NEXT_PUBLIC_WS_URL.replace(/\/$/, "");
+  }
+  if (typeof window !== "undefined") {
+    const proto = window.location.protocol === "https:" ? "wss" : "ws";
+    return `${proto}://${window.location.hostname}:8000`;
+  }
+  return "ws://localhost:8000";
+}
+
+export const WS_BASE = getWsBase();
+
+export const TOKEN_STORAGE_KEY = "cfm_access_token";
+
+export function getStoredToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return window.localStorage.getItem(TOKEN_STORAGE_KEY);
+}
+
+export function setStoredToken(token: string | null): void {
+  if (typeof window === "undefined") return;
+  if (token) {
+    window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+  } else {
+    window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+  }
+}
+
+async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getStoredToken();
+  const res = await fetch(`${getApiBase()}${path}`, {
+    ...init,
+    headers: {
+      ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(init?.headers ?? {}),
+    },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    let detail = `Request failed (${res.status})`;
+    try {
+      const err = await res.json();
+      if (err?.detail) detail = String(err.detail);
+    } catch {
+      // ignore parse failure
+    }
+    throw new Error(detail);
+  }
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  getSystemStatus: () => apiFetch<SystemStatus>("/api/system/status"),
+
+  register: (payload: RegisterInput) =>
+    apiFetch<AuthResponse>("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  login: (payload: LoginInput) =>
+    apiFetch<AuthResponse>("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getMe: () => apiFetch<UserProfile>("/api/auth/me"),
+
+  updateSettings: (
+    payload: Partial<
+      Pick<
+        UserProfile,
+        | "name"
+        | "city"
+        | "preferred_language"
+        | "senior_mode"
+        | "high_contrast"
+        | "voice_assisted_cues"
+        | "auto_play_translated_tts"
+      >
+    >
+  ) =>
+    apiFetch<UserProfile>("/api/settings", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+
+  listFamily: () => apiFetch<FamilyMember[]>("/api/family"),
+  getFamilyMember: (id: string) => apiFetch<FamilyMember>(`/api/family/${id}`),
+  createFamilyMember: (payload: FamilyMemberInput) =>
+    apiFetch<FamilyMember>("/api/family", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateFamilyMember: (id: string, payload: Partial<FamilyMemberInput>) =>
+    apiFetch<FamilyMember>(`/api/family/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  touchFamilyContact: (id: string, summary: string) =>
+    apiFetch<FamilyMember>(`/api/family/${id}/touch`, {
+      method: "POST",
+      body: JSON.stringify({ summary }),
+    }),
+  deleteFamilyMember: (id: string) =>
+    apiFetch<{ deleted: boolean; id: string }>(`/api/family/${id}`, {
+      method: "DELETE",
+    }),
+
+  listReminders: () => apiFetch<Reminder[]>("/api/reminders"),
+  createReminder: (payload: {
+    member_id: string;
+    title: string;
+    friendly_message: string;
+    scheduled_for: string;
+    cadence: ReminderCadence;
+  }) =>
+    apiFetch<Reminder>("/api/reminders", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  dismissReminder: (id: string) =>
+    apiFetch<Reminder>(`/api/reminders/${id}/dismiss`, { method: "POST" }),
+  completeReminder: (id: string) =>
+    apiFetch<Reminder>(`/api/reminders/${id}/complete`, { method: "POST" }),
+  rescheduleReminder: (
+    id: string,
+    payload: { days_offset?: number; scheduled_for?: string }
+  ) =>
+    apiFetch<Reminder>(`/api/reminders/${id}/reschedule`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  deleteReminder: (id: string) =>
+    apiFetch<{ deleted: boolean; id: string }>(`/api/reminders/${id}`, {
+      method: "DELETE",
+    }),
+
+  listMemories: (memberId?: string) =>
+    apiFetch<MemoryEntry[]>(
+      memberId
+        ? `/api/memories?member_id=${encodeURIComponent(memberId)}`
+        : "/api/memories"
+    ),
+  createMemory: (payload: {
+    member_id: string;
+    title: string;
+    notes: string;
+    mood: string;
+    tags: string[];
+    caller_consent: boolean;
+    callee_consent: boolean;
+    generate_ai_summary: boolean;
+    call_transcript?: Array<Record<string, unknown>>;
+  }) =>
+    apiFetch<MemoryEntry>("/api/memories", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  deleteMemory: (id: string) =>
+    apiFetch<{ deleted: boolean; id: string }>(`/api/memories/${id}`, {
+      method: "DELETE",
+    }),
+
+  voiceTurn: (payload: {
+    speaker_role: "caller" | "callee";
+    speaker_name: string;
+    text: string;
+    source_language: LanguageCode;
+    target_language: LanguageCode;
+    include_tts?: boolean;
+  }) =>
+    apiFetch<VoiceTurnResult>("/api/voice/turn", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  speechToText: (audioBlob: Blob, languageCode: LanguageCode) => {
+    const form = new FormData();
+    form.append("audio", audioBlob, "recording.webm");
+    form.append("language_code", languageCode);
+    return apiFetch<{
+      transcript: string;
+      language_code: LanguageCode;
+      mode: "live" | "demo";
+      provider: string;
+      note: string;
+    }>("/api/voice/stt", {
+      method: "POST",
+      body: form,
+    });
+  },
+
+  getConversationStarters: (payload: {
+    member_id: string;
+    context?: string;
+    mode_focus?: "starter" | "silence_breaker" | "gentle_checkin";
+    caller_language: LanguageCode;
+  }) =>
+    apiFetch<AssistantStarterResponse>("/api/assistant/starters", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  startCall: (memberId: string) =>
+    apiFetch<CallSession>("/api/calls/start", {
+      method: "POST",
+      body: JSON.stringify({ member_id: memberId }),
+    }),
+  getIncomingCall: () => apiFetch<CallSession | null>("/api/calls/incoming"),
+  getCall: (callId: string) => apiFetch<CallSession>(`/api/calls/${callId}`),
+  acceptCall: (callId: string) =>
+    apiFetch<CallSession>(`/api/calls/${callId}/accept`, { method: "POST" }),
+  declineCall: (callId: string) =>
+    apiFetch<CallSession>(`/api/calls/${callId}/decline`, { method: "POST" }),
+  endCall: (callId: string) =>
+    apiFetch<CallSession>(`/api/calls/${callId}/end`, { method: "POST" }),
+  updateCallLanguage: (callId: string, language: LanguageCode) =>
+    apiFetch<CallSession>(`/api/calls/${callId}/language`, {
+      method: "PUT",
+      body: JSON.stringify({ language }),
+    }),
+  sendCallTurn: (
+    callId: string,
+    payload: {
+      text: string;
+      source_language?: LanguageCode;
+      target_language?: LanguageCode;
+    }
+  ) =>
+    apiFetch<CallTurnEvent>(`/api/calls/${callId}/turn`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  syncCall: (callId: string, afterSeq: number) =>
+    apiFetch<CallSyncResponse>(`/api/calls/${callId}/sync?after_seq=${afterSeq}`),
+};
