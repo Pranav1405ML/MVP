@@ -32,6 +32,13 @@ def get_connection(db_path: str | None = None) -> Iterator[sqlite3.Connection]:
         conn.close()
 
 
+def _ensure_columns(conn: sqlite3.Connection, table: str, columns: list[tuple[str, str]]) -> None:
+    existing = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+    for col_name, col_def in columns:
+        if col_name not in existing:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_def}")
+
+
 def init_db(db_path: str | None = None) -> None:
     with get_connection(db_path) as conn:
         existing_users = conn.execute(
@@ -61,6 +68,7 @@ def init_db(db_path: str | None = None) -> None:
                 high_contrast INTEGER NOT NULL DEFAULT 0,
                 voice_assisted_cues INTEGER NOT NULL DEFAULT 1,
                 auto_play_translated_tts INTEGER NOT NULL DEFAULT 1,
+                show_festival_reminders INTEGER NOT NULL DEFAULT 1,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             );
@@ -108,14 +116,50 @@ def init_db(db_path: str | None = None) -> None:
                 notes TEXT NOT NULL,
                 ai_summary TEXT,
                 summary_mode TEXT NOT NULL DEFAULT 'none',
+                memory_type TEXT NOT NULL DEFAULT 'general',
+                structured_data_json TEXT NOT NULL DEFAULT '{}',
                 mood TEXT NOT NULL DEFAULT 'warm',
                 tags_json TEXT NOT NULL DEFAULT '[]',
                 media_json TEXT NOT NULL DEFAULT '[]',
+                shared_user_id TEXT,
+                reactions_json TEXT NOT NULL DEFAULT '[]',
                 caller_consent INTEGER NOT NULL DEFAULT 0,
                 callee_consent INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL,
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
                 FOREIGN KEY (member_id) REFERENCES family_members(id) ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS family_events (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                member_id TEXT,
+                title TEXT NOT NULL,
+                event_date TEXT NOT NULL,
+                event_type TEXT NOT NULL DEFAULT 'custom',
+                recurring_yearly INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS voice_postcards (
+                id TEXT PRIMARY KEY,
+                sender_user_id TEXT NOT NULL,
+                sender_name TEXT NOT NULL,
+                recipient_user_id TEXT,
+                member_id TEXT NOT NULL,
+                reminder_id TEXT,
+                original_text TEXT NOT NULL,
+                translated_text TEXT NOT NULL,
+                source_language TEXT NOT NULL,
+                target_language TEXT NOT NULL,
+                audio_base64 TEXT,
+                audio_mime_type TEXT,
+                use_browser_speech_fallback INTEGER NOT NULL DEFAULT 1,
+                mode TEXT NOT NULL DEFAULT 'demo',
+                is_read INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (sender_user_id) REFERENCES users(id) ON DELETE CASCADE
             );
 
             CREATE TABLE IF NOT EXISTS call_sessions (
@@ -147,30 +191,40 @@ def init_db(db_path: str | None = None) -> None:
                 audio_mime_type TEXT,
                 use_browser_speech_fallback INTEGER NOT NULL DEFAULT 1,
                 mode TEXT NOT NULL DEFAULT 'demo',
+                attachments_json TEXT NOT NULL DEFAULT '[]',
                 created_at TEXT NOT NULL,
                 FOREIGN KEY (call_id) REFERENCES call_sessions(id) ON DELETE CASCADE
             );
             """
         )
 
-        # Safe column migration if family_members already existed without email
-        cols = [
-            r["name"]
-            for r in conn.execute("PRAGMA table_info(family_members)").fetchall()
-        ]
-        if "email" not in cols:
-            conn.execute(
-                "ALTER TABLE family_members ADD COLUMN email TEXT NOT NULL DEFAULT ''"
-            )
-
-        mem_cols = [
-            r["name"]
-            for r in conn.execute("PRAGMA table_info(memories)").fetchall()
-        ]
-        if "media_json" not in mem_cols:
-            conn.execute(
-                "ALTER TABLE memories ADD COLUMN media_json TEXT NOT NULL DEFAULT '[]'"
-            )
+        # Safe incremental migrations for existing databases
+        _ensure_columns(
+            conn,
+            "users",
+            [("show_festival_reminders", "INTEGER NOT NULL DEFAULT 1")],
+        )
+        _ensure_columns(
+            conn,
+            "family_members",
+            [("email", "TEXT NOT NULL DEFAULT ''")],
+        )
+        _ensure_columns(
+            conn,
+            "memories",
+            [
+                ("media_json", "TEXT NOT NULL DEFAULT '[]'"),
+                ("memory_type", "TEXT NOT NULL DEFAULT 'general'"),
+                ("structured_data_json", "TEXT NOT NULL DEFAULT '{}'"),
+                ("shared_user_id", "TEXT"),
+                ("reactions_json", "TEXT NOT NULL DEFAULT '[]'"),
+            ],
+        )
+        _ensure_columns(
+            conn,
+            "call_turns",
+            [("attachments_json", "TEXT NOT NULL DEFAULT '[]'")],
+        )
 
 
 def new_id(prefix: str) -> str:

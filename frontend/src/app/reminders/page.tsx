@@ -1,32 +1,52 @@
 "use client";
 
-import React, { Suspense, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import {
+  ArrowLeft,
   CalendarClock,
+  CalendarDays,
   CheckCircle,
   Clock,
+  List,
   PhoneCall,
+  Plus,
+  Send,
+  Sparkles,
   Trash2,
   XCircle,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { formatFriendlyDate } from "@/lib/languages";
-import { FamilyMember, Reminder, ReminderCadence } from "@/lib/types";
+import {
+  CalendarItem,
+  CalendarResponse,
+  FamilyEventType,
+  FamilyMember,
+  Reminder,
+  ReminderCadence,
+} from "@/lib/types";
 import { useApp } from "@/components/AppContext";
+import { VoicePostcardModal } from "@/components/VoicePostcardModal";
 
-function RemindersInner() {
-  const { user } = useApp();
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+export default function RemindersPage() {
+  const { user, updateSettings } = useApp();
   const senior = Boolean(user?.senior_mode);
-  const searchParams = useSearchParams();
-  const preselectedMember = searchParams.get("member") || "";
+
+  const [view, setView] = useState<"calendar" | "list">("calendar");
+  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [selectedDay, setSelectedDay] = useState(() =>
+    new Date().toISOString().slice(0, 10)
+  );
+  const [calendarData, setCalendarData] = useState<CalendarResponse | null>(null);
 
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [members, setMembers] = useState<FamilyMember[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const [memberId, setMemberId] = useState(preselectedMember);
+  const [memberId, setMemberId] = useState("");
   const [title, setTitle] = useState("");
   const [friendlyMessage, setFriendlyMessage] = useState("");
   const [scheduledDateTime, setScheduledDateTime] = useState(() => {
@@ -36,15 +56,46 @@ function RemindersInner() {
   const [cadence, setCadence] = useState<ReminderCadence>("every_3_days");
   const [saving, setSaving] = useState(false);
 
+  // Family Event creation state
+  const [showEventForm, setShowEventForm] = useState(false);
+  const [eventTitle, setEventTitle] = useState("");
+  const [eventType, setEventType] = useState<FamilyEventType>("birthday");
+  const [eventMemberId, setEventMemberId] = useState("");
+
+  // Busy-Day Voice Postcard modal
+  const [postcardTarget, setPostcardTarget] = useState<{
+    memberId: string;
+    memberName: string;
+    reminderId: string;
+  } | null>(null);
+
+  const refreshData = async (targetMonth = month) => {
+    const [rem, fam, cal] = await Promise.all([
+      api.listReminders(),
+      api.listFamily(),
+      api.listCalendar(targetMonth),
+    ]);
+    setReminders(rem);
+    setMembers(fam);
+    setCalendarData(cal);
+    setMemberId((prev) => prev || fam[0]?.id || "");
+    setLoading(false);
+  };
+
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
-    Promise.all([api.listReminders(), api.listFamily()])
-      .then(([rem, fam]) => {
+    Promise.all([
+      api.listReminders(),
+      api.listFamily(),
+      api.listCalendar(month),
+    ])
+      .then(([rem, fam, cal]) => {
         if (cancelled) return;
         setReminders(rem);
         setMembers(fam);
-        setMemberId((prev) => prev || preselectedMember || fam[0]?.id || "");
+        setCalendarData(cal);
+        setMemberId((prev) => prev || fam[0]?.id || "");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -52,58 +103,359 @@ function RemindersInner() {
     return () => {
       cancelled = true;
     };
-  }, [preselectedMember, user]);
+  }, [user, month, user?.show_festival_reminders]);
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const shiftMonth = (delta: number) => {
+    const [y, m] = month.split("-").map(Number);
+    const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+    setMonth(d.toISOString().slice(0, 7));
+  };
+
+  const handleCreateReminder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!memberId || !title.trim()) return;
     setSaving(true);
     try {
       const iso = new Date(scheduledDateTime).toISOString();
-      const created = await api.createReminder({
+      await api.createReminder({
         member_id: memberId,
         title: title.trim(),
         friendly_message: friendlyMessage.trim(),
         scheduled_for: iso,
         cadence,
       });
-      setReminders((prev) => [created, ...prev]);
       setTitle("");
       setFriendlyMessage("");
+      await refreshData();
     } finally {
       setSaving(false);
     }
   };
 
+  const handleCreateEvent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!eventTitle.trim()) return;
+    await api.createFamilyEvent({
+      member_id: eventMemberId || null,
+      title: eventTitle.trim(),
+      event_date: selectedDay,
+      event_type: eventType,
+      recurring_yearly: eventType === "birthday" || eventType === "anniversary",
+    });
+    setEventTitle("");
+    setShowEventForm(false);
+    await refreshData();
+  };
+
   const handleReschedule = async (id: string, days: number) => {
-    const updated = await api.rescheduleReminder(id, { days_offset: days });
-    setReminders((prev) => prev.map((r) => (r.id === id ? updated : r)));
+    await api.rescheduleReminder(id, { days_offset: days });
+    await refreshData();
   };
 
   const handleDismiss = async (id: string) => {
-    const updated = await api.dismissReminder(id);
-    setReminders((prev) => prev.map((r) => (r.id === id ? updated : r)));
+    await api.dismissReminder(id);
+    await refreshData();
   };
 
   const handleComplete = async (id: string) => {
-    const updated = await api.completeReminder(id);
-    setReminders((prev) => prev.map((r) => (r.id === id ? updated : r)));
+    await api.completeReminder(id);
+    await refreshData();
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDeleteReminder = async (id: string) => {
     await api.deleteReminder(id);
-    setReminders((prev) => prev.filter((r) => r.id !== id));
+    await refreshData();
   };
+
+  const handleDeleteEvent = async (eventId: string) => {
+    await api.deleteFamilyEvent(eventId);
+    await refreshData();
+  };
+
+  // Build monthly calendar grid cells
+  const [yr, mo] = month.split("-").map(Number);
+  const firstDayOfWeek = new Date(Date.UTC(yr, mo - 1, 1)).getUTCDay();
+  const daysInMonth = new Date(Date.UTC(yr, mo, 0)).getUTCDate();
+  const monthLabel = new Date(Date.UTC(yr, mo - 1, 1)).toLocaleDateString(undefined, {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+
+  const itemsByDate: Record<string, CalendarItem[]> = {};
+  for (const it of calendarData?.items || []) {
+    itemsByDate[it.date] = itemsByDate[it.date] || [];
+    itemsByDate[it.date].push(it);
+  }
+  const selectedDayItems = itemsByDate[selectedDay] || [];
 
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-3xl font-bold">Reminders</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="font-display text-3xl font-bold">Family Calendar</h1>
 
+        <div className="flex flex-wrap items-center gap-2">
+          {!senior && (
+            <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[var(--cfm-paper)] border border-[var(--cfm-border)] text-xs font-semibold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={user?.show_festival_reminders ?? true}
+                onChange={(e) =>
+                  updateSettings({ show_festival_reminders: e.target.checked })
+                }
+                className="w-3.5 h-3.5 accent-[var(--cfm-coral)]"
+              />
+              Indian Festivals
+            </label>
+          )}
+
+          <div className="inline-flex rounded-[10px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-1">
+            <button
+              type="button"
+              onClick={() => setView("calendar")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-xs font-bold cursor-pointer ${
+                view === "calendar"
+                  ? "bg-[var(--cfm-navy)] text-white"
+                  : "text-[var(--cfm-navy-muted)]"
+              }`}
+            >
+              <CalendarDays className="w-3.5 h-3.5" />
+              Calendar
+            </button>
+            <button
+              type="button"
+              onClick={() => setView("list")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-xs font-bold cursor-pointer ${
+                view === "list"
+                  ? "bg-[var(--cfm-navy)] text-white"
+                  : "text-[var(--cfm-navy-muted)]"
+              }`}
+            >
+              <List className="w-3.5 h-3.5" />
+              All Reminders
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Upcoming Special Occasion / Festival Nudge */}
+      {calendarData?.upcoming_events && calendarData.upcoming_events.length > 0 && (
+        <div className="rounded-[12px] bg-[var(--cfm-marigold-soft)] border border-[var(--cfm-marigold-border-soft)] px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--cfm-marigold-ink)]">
+            <Sparkles className="w-4 h-4 text-[var(--cfm-coral)]" />
+            <span>
+              Coming up: <strong>{calendarData.upcoming_events[0].title}</strong> (
+              {calendarData.upcoming_events[0].date}) — {calendarData.upcoming_events[0].subtitle}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Calendar View */}
+      {view === "calendar" && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <section className="lg:col-span-8 rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-4 sm:p-5 shadow-sm space-y-4">
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => shiftMonth(-1)}
+                className="p-2 rounded-[10px] border border-[var(--cfm-border)] hover:bg-[var(--cfm-sand)] cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+              <h2 className="font-display text-xl font-bold">{monthLabel}</h2>
+              <button
+                type="button"
+                onClick={() => shiftMonth(1)}
+                className="p-2 rounded-[10px] border border-[var(--cfm-border)] hover:bg-[var(--cfm-sand)] cursor-pointer rotate-180"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-[var(--cfm-navy-muted)] uppercase">
+              {WEEKDAYS.map((d) => (
+                <div key={d} className="py-1">
+                  {d}
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-7 gap-1.5">
+              {Array.from({ length: firstDayOfWeek }).map((_, idx) => (
+                <div key={`pad-${idx}`} className="h-16 sm:h-20 rounded-[10px] bg-[var(--cfm-cream)]/40" />
+              ))}
+              {Array.from({ length: daysInMonth }).map((_, idx) => {
+                const dayNum = idx + 1;
+                const dateStr = `${month}-${String(dayNum).padStart(2, "0")}`;
+                const dayItems = itemsByDate[dateStr] || [];
+                const isSelected = selectedDay === dateStr;
+
+                return (
+                  <button
+                    key={dateStr}
+                    type="button"
+                    onClick={() => setSelectedDay(dateStr)}
+                    className={`h-16 sm:h-20 rounded-[10px] border p-1.5 text-left flex flex-col justify-between cursor-pointer transition-colors ${
+                      isSelected
+                        ? "border-[var(--cfm-coral)] bg-[var(--cfm-coral-soft)]/50 ring-1 ring-[var(--cfm-coral)]"
+                        : "border-[var(--cfm-border)] bg-white hover:bg-[var(--cfm-cream)]"
+                    }`}
+                  >
+                    <span className="text-xs font-bold">{dayNum}</span>
+                    <div className="flex flex-wrap gap-1">
+                      {dayItems.slice(0, 4).map((it) => (
+                        <span
+                          key={it.id}
+                          title={it.title}
+                          className={`w-2 h-2 rounded-full ${
+                            it.kind === "completed_call"
+                              ? "bg-[var(--cfm-sage)]"
+                              : it.kind === "reminder"
+                              ? "bg-[var(--cfm-coral)]"
+                              : it.kind === "festival"
+                              ? "bg-[var(--cfm-marigold)]"
+                              : "bg-[var(--cfm-navy)]"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap gap-4 text-[11px] font-semibold text-[var(--cfm-navy-muted)] pt-2 border-t border-[var(--cfm-border)]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[var(--cfm-coral)]" /> Scheduled Call
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[var(--cfm-sage)]" /> Completed Call
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[var(--cfm-navy)]" /> Birthday / Event
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[var(--cfm-marigold)]" /> Festival
+              </span>
+            </div>
+          </section>
+
+          {/* Selected Day Agenda */}
+          <aside className="lg:col-span-4 rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-lg font-bold">{selectedDay}</h3>
+              {!senior && (
+                <button
+                  type="button"
+                  onClick={() => setShowEventForm((s) => !s)}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-[10px] bg-[var(--cfm-cream)] border border-[var(--cfm-border)] text-xs font-bold cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Add Date
+                </button>
+              )}
+            </div>
+
+            {showEventForm && (
+              <form
+                onSubmit={handleCreateEvent}
+                className="rounded-[12px] bg-[var(--cfm-cream)] border border-[var(--cfm-border)] p-3 space-y-2.5"
+              >
+                <input
+                  type="text"
+                  required
+                  value={eventTitle}
+                  onChange={(e) => setEventTitle(e.target.value)}
+                  placeholder="e.g., Mom's Birthday"
+                  className="w-full rounded-[8px] border border-[var(--cfm-border)] bg-white px-3 py-1.5 text-xs"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={eventType}
+                    onChange={(e) => setEventType(e.target.value as FamilyEventType)}
+                    className="rounded-[8px] border border-[var(--cfm-border)] bg-white px-2.5 py-1.5 text-xs"
+                  >
+                    <option value="birthday">Birthday</option>
+                    <option value="anniversary">Anniversary</option>
+                    <option value="checkup">Doctor Checkup</option>
+                    <option value="custom">Custom</option>
+                  </select>
+                  <select
+                    value={eventMemberId}
+                    onChange={(e) => setEventMemberId(e.target.value)}
+                    className="rounded-[8px] border border-[var(--cfm-border)] bg-white px-2.5 py-1.5 text-xs"
+                  >
+                    <option value="">Family-wide</option>
+                    {members.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-1.5 rounded-[8px] bg-[var(--cfm-coral)] text-white text-xs font-bold cursor-pointer"
+                >
+                  Save Event
+                </button>
+              </form>
+            )}
+
+            {selectedDayItems.length === 0 ? (
+              <p className="text-xs text-[var(--cfm-navy-muted)] py-4">
+                Nothing scheduled for this day.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {selectedDayItems.map((it) => (
+                  <div
+                    key={it.id}
+                    className="rounded-[12px] bg-[var(--cfm-cream)] border border-[var(--cfm-border)] p-3 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold uppercase text-[var(--cfm-coral)]">
+                        {it.kind.replace("_", " ")}
+                      </span>
+                      {it.kind === "event" && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteEvent(it.id)}
+                          className="text-[var(--cfm-coral-danger)] cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                    <div className="font-bold text-sm">{it.title}</div>
+                    {it.subtitle && (
+                      <p className="text-xs text-[var(--cfm-navy-muted)]">{it.subtitle}</p>
+                    )}
+                    {it.member_id && it.kind !== "completed_call" && (
+                      <Link
+                        href={`/call/${it.member_id}`}
+                        className="inline-flex items-center gap-1 px-3 py-1 rounded-[8px] bg-[var(--cfm-coral)] text-white text-xs font-bold mt-1"
+                      >
+                        <PhoneCall className="w-3 h-3" />
+                        Call
+                      </Link>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </aside>
+        </div>
+      )}
+
+      {/* Schedule New Reminder Form */}
       {!senior && members.length > 0 && (
         <form
-          onSubmit={handleCreate}
+          onSubmit={handleCreateReminder}
           className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm space-y-4"
         >
+          <div className="font-display text-lg font-bold">Schedule Call Reminder</div>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <select
               value={memberId}
@@ -139,11 +491,11 @@ function RemindersInner() {
               className="rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
             >
               <option value="once">One-time</option>
-              <option value="daily">Daily</option>
-              <option value="every_3_days">Every 3 days</option>
-              <option value="weekly">Weekly</option>
-              <option value="biweekly">Every 2 weeks</option>
-              <option value="monthly">Monthly</option>
+              <option value="daily">Daily (auto-resets)</option>
+              <option value="every_3_days">Every 3 days (auto-resets)</option>
+              <option value="weekly">Weekly (auto-resets)</option>
+              <option value="biweekly">Every 2 weeks (auto-resets)</option>
+              <option value="monthly">Monthly (auto-resets)</option>
             </select>
           </div>
 
@@ -166,6 +518,7 @@ function RemindersInner() {
         </form>
       )}
 
+      {/* Reminders List (Always shown in List view, and upcoming shown below Calendar too) */}
       {loading ? (
         <div className="h-36 rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] animate-pulse" />
       ) : members.length === 0 ? (
@@ -178,11 +531,7 @@ function RemindersInner() {
             Add Family Member
           </Link>
         </div>
-      ) : reminders.length === 0 ? (
-        <div className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-8 text-center text-sm text-[var(--cfm-navy-muted)]">
-          No reminders scheduled yet.
-        </div>
-      ) : (
+      ) : reminders.length > 0 && (
         <div className="space-y-3">
           {reminders.map((rem) => (
             <article
@@ -195,17 +544,22 @@ function RemindersInner() {
             >
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--cfm-navy-muted)]">
-                  <span className="px-2 py-0.5 rounded-full bg-[var(--cfm-marigold-soft)] text-[var(--cfm-marigold-ink)] font-bold">
+                  <span className="px-2 py-0.5 rounded-full bg-[var(--cfm-marigold-soft)] text-[var(--cfm-marigold-ink)] uppercase font-bold">
                     {rem.status}
                   </span>
                   <span>{rem.cadence.replace(/_/g, " ")}</span>
+                  {rem.cadence !== "once" && (
+                    <span className="px-2 py-0.5 rounded-full bg-[var(--cfm-sage-soft)] text-[var(--cfm-sage-ink)] text-[11px]">
+                      Auto-resets after call
+                    </span>
+                  )}
                   <span className="inline-flex items-center gap-1">
                     <Clock className="w-3.5 h-3.5" />
                     {formatFriendlyDate(rem.scheduled_for)}
                   </span>
                 </div>
                 <h2 className="font-display text-lg font-bold">
-                  {rem.title} ({rem.member_name})
+                  {rem.title} — {rem.member_name}
                 </h2>
                 {rem.friendly_message && (
                   <p className="text-sm text-[var(--cfm-navy-muted)]">{rem.friendly_message}</p>
@@ -220,6 +574,22 @@ function RemindersInner() {
                   <PhoneCall className="w-3.5 h-3.5" />
                   Call
                 </Link>
+                {!senior && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPostcardTarget({
+                        memberId: rem.member_id,
+                        memberName: rem.member_name || "Family",
+                        reminderId: rem.id,
+                      })
+                    }
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-[10px] bg-[var(--cfm-marigold-soft)] text-[var(--cfm-marigold-ink)] text-xs font-bold cursor-pointer"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    10s Postcard
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => handleComplete(rem.id)}
@@ -249,7 +619,7 @@ function RemindersInner() {
                 {!senior && (
                   <button
                     type="button"
-                    onClick={() => handleDelete(rem.id)}
+                    onClick={() => handleDeleteReminder(rem.id)}
                     className="p-2 rounded-[10px] text-[var(--cfm-coral-danger)] hover:bg-[var(--cfm-coral-soft)] cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -260,18 +630,16 @@ function RemindersInner() {
           ))}
         </div>
       )}
-    </div>
-  );
-}
 
-export default function RemindersPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="h-48 rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] animate-pulse" />
-      }
-    >
-      <RemindersInner />
-    </Suspense>
+      {postcardTarget && (
+        <VoicePostcardModal
+          memberId={postcardTarget.memberId}
+          memberName={postcardTarget.memberName}
+          reminderId={postcardTarget.reminderId}
+          onClose={() => setPostcardTarget(null)}
+          onSent={() => refreshData()}
+        />
+      )}
+    </div>
   );
 }

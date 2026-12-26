@@ -2,12 +2,14 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Bell, Clock, PhoneCall, UserPlus } from "lucide-react";
+import { Bell, Clock, Mail, PhoneCall, Send, UserPlus, Volume2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { formatFriendlyDate } from "@/lib/languages";
-import { FamilyMember, Reminder } from "@/lib/types";
+import { playBase64AudioOrBrowser } from "@/lib/speech";
+import { FamilyMember, Reminder, VoicePostcard } from "@/lib/types";
 import { useApp } from "@/components/AppContext";
 import { FamilyCard } from "@/components/FamilyCard";
+import { VoicePostcardModal } from "@/components/VoicePostcardModal";
 
 export default function DashboardPage() {
   const { user } = useApp();
@@ -15,17 +17,22 @@ export default function DashboardPage() {
 
   const [members, setMembers] = useState<FamilyMember[]>([]);
   const [reminders, setReminders] = useState<Reminder[]>([]);
+  const [postcards, setPostcards] = useState<VoicePostcard[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showPostcardModal, setShowPostcardModal] = useState(false);
 
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
-    Promise.all([api.listFamily(), api.listReminders()])
-      .then(([fam, rem]) => {
+    Promise.all([api.listFamily(), api.listReminders(), api.listPostcards()])
+      .then(([fam, rem, pcd]) => {
         if (cancelled) return;
         setMembers(fam);
         setReminders(rem.filter((r) => r.status === "upcoming"));
+        setPostcards(
+          pcd.filter((p) => p.recipient_user_id === user.id && !p.is_read)
+        );
         setError(null);
       })
       .catch((err) => {
@@ -43,6 +50,18 @@ export default function DashboardPage() {
   const handleDismissReminder = async (id: string) => {
     await api.dismissReminder(id);
     setReminders((prev) => prev.filter((r) => r.id !== id));
+  };
+
+  const handlePlayPostcard = async (card: VoicePostcard) => {
+    await playBase64AudioOrBrowser({
+      audioBase64: card.audio_base64,
+      mimeType: card.audio_mime_type,
+      text: card.translated_text,
+      language: card.target_language,
+      useBrowserFallback: card.use_browser_speech_fallback,
+    });
+    await api.markPostcardRead(card.id);
+    setPostcards((prev) => prev.filter((p) => p.id !== card.id));
   };
 
   const topReminder = reminders[0];
@@ -70,7 +89,33 @@ export default function DashboardPage() {
         </Link>
       </div>
 
-      {/* Compact Reminder Bar */}
+      {/* Unread Received Voice Postcards */}
+      {postcards.map((card) => (
+        <section
+          key={card.id}
+          className="rounded-[12px] bg-[var(--cfm-sage-soft)] border border-[var(--cfm-sage-border)] px-5 py-4 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-3">
+            <Mail className="w-5 h-5 text-[var(--cfm-sage)] shrink-0" />
+            <div>
+              <div className="font-bold text-sm text-[var(--cfm-sage-ink)]">
+                Voice Postcard from {card.sender_name}
+              </div>
+              <p className="text-sm text-[var(--cfm-navy)]">{card.translated_text}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => handlePlayPostcard(card)}
+            className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--cfm-sage)] text-white font-bold px-4 py-2 text-xs cursor-pointer"
+          >
+            <Volume2 className="w-4 h-4" />
+            Play
+          </button>
+        </section>
+      ))}
+
+      {/* Compact Reminder Bar + Busy-Day Rescue */}
       {topReminder && (
         <section className="rounded-[12px] bg-[var(--cfm-marigold-soft)] border border-[var(--cfm-marigold-border-soft)] px-5 py-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -84,7 +129,7 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Link
               href={`/call/${topReminder.member_id}`}
               className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--cfm-coral)] text-white font-bold px-3.5 py-2 text-xs"
@@ -92,6 +137,16 @@ export default function DashboardPage() {
               <PhoneCall className="w-3.5 h-3.5" />
               Call
             </Link>
+            {!senior && (
+              <button
+                type="button"
+                onClick={() => setShowPostcardModal(true)}
+                className="inline-flex items-center gap-1.5 rounded-[10px] bg-white border border-[var(--cfm-marigold-border-soft)] text-[var(--cfm-marigold-ink)] font-bold px-3 py-2 text-xs cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5" />
+                10s Postcard
+              </button>
+            )}
             <button
               type="button"
               onClick={() => handleDismissReminder(topReminder.id)}
@@ -143,6 +198,20 @@ export default function DashboardPage() {
             <FamilyCard key={member.id} member={member} seniorMode={senior} />
           ))}
         </div>
+      )}
+
+      {showPostcardModal && topReminder && (
+        <VoicePostcardModal
+          memberId={topReminder.member_id}
+          memberName={topReminder.member_name || "Family"}
+          reminderId={topReminder.id}
+          onClose={() => setShowPostcardModal(false)}
+          onSent={() => {
+            api.listReminders().then((rem) =>
+              setReminders(rem.filter((r) => r.status === "upcoming"))
+            );
+          }}
+        />
       )}
     </div>
   );

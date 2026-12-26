@@ -1,13 +1,34 @@
 from __future__ import annotations
 
+import socket
 from functools import lru_cache
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
+
+
+def detect_lan_ip() -> Optional[str]:
+    """Detect the active LAN/hotspot IPv4 address without sending network packets."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("10.255.255.255", 1))
+            ip = s.getsockname()[0]
+            if ip and not ip.startswith("127."):
+                return ip
+    except OSError:
+        pass
+    try:
+        _, _, ips = socket.gethostbyname_ex(socket.gethostname())
+        for ip in ips:
+            if not ip.startswith("127.") and not ip.startswith("169.254."):
+                return ip
+    except OSError:
+        pass
+    return None
 
 
 class Settings(BaseSettings):
@@ -33,7 +54,13 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> List[str]:
-        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        origins = [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        lan_ip = detect_lan_ip()
+        if lan_ip:
+            lan_origin = f"http://{lan_ip}:3000"
+            if lan_origin not in origins:
+                origins.append(lan_origin)
+        return origins
 
     @property
     def has_sarvam_key(self) -> bool:

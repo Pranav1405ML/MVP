@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-import re
-from typing import Optional
+import json
+from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 
 from ..auth import get_current_user
 from ..config import Settings, get_settings
@@ -16,49 +16,15 @@ from ..models import (
     CallTurnEvent,
     CallTurnSubmitRequest,
     LanguageCode,
+    MemoryMediaItem,
     UserProfile,
 )
+from ..services.matching import find_matching_user
+from ..services.media import save_uploaded_files
 from ..services.sarvam import synthesize_speech, translate_text
+from .reminders import reset_member_recurring_reminders
 
 router = APIRouter(prefix="/api/calls", tags=["calls"])
-
-
-def _digits_only(value: str) -> str:
-    return re.sub(r"\D", "", value or "")
-
-
-def _find_matching_user(conn, current_user_id: str, member_row) -> Optional[dict]:
-    email = (member_row["email"] or "").strip().lower()
-    phone_digits = _digits_only(member_row["phone_hint"] or "")
-    name = (member_row["name"] or "").strip().lower()
-
-    if email:
-        row = conn.execute(
-            "SELECT * FROM users WHERE lower(email) = ? AND id != ?",
-            (email, current_user_id),
-        ).fetchone()
-        if row:
-            return dict(row)
-
-    if len(phone_digits) >= 10:
-        last10 = phone_digits[-10:]
-        candidates = conn.execute(
-            "SELECT * FROM users WHERE id != ?", (current_user_id,)
-        ).fetchall()
-        for c in candidates:
-            c_digits = _digits_only(c["phone"])
-            if c_digits == phone_digits or (len(c_digits) >= 10 and c_digits[-10:] == last10):
-                return dict(c)
-
-    if not email and len(phone_digits) < 10 and name:
-        matches = conn.execute(
-            "SELECT * FROM users WHERE lower(name) = ? AND id != ?",
-            (name, current_user_id),
-        ).fetchall()
-        if len(matches) == 1:
-            return dict(matches[0])
-
-    return None
 
 
 def _row_to_session(row) -> CallSession:
@@ -80,6 +46,8 @@ def _row_to_session(row) -> CallSession:
 
 
 def _row_to_turn(row) -> CallTurnEvent:
+    keys = row.keys() if hasattr(row, "keys") else ()
+    raw_att = row["attachments_json"] if "attachments_json" in keys else "[]"
     return CallTurnEvent(
         seq=row["seq"],
         call_id=row["call_id"],
@@ -93,6 +61,7 @@ def _row_to_turn(row) -> CallTurnEvent:
         audio_mime_type=row["audio_mime_type"],
         use_browser_speech_fallback=bool(row["use_browser_speech_fallback"]),
         mode=row["mode"],
+        attachments=[MemoryMediaItem(**m) for m in json.loads(raw_att or "[]")],
         created_at=row["created_at"],
     )
 
@@ -135,7 +104,7 @@ def start_call(
             (now, current_user.id),
         )
 
-        matched_user = _find_matching_user(conn, current_user.id, member_row)
+        matched_user = find_matching_user(conn, current_user.id, member_row)
         callee_user_id = matched_user["id"] if matched_user else None
         callee_name = matched_user["name"] if matched_user else member_row["name"]
         callee_language = (
@@ -250,11 +219,19 @@ def end_call(
     current_user: UserProfile = Depends(get_current_user),
 ) -> CallSession:
     with get_connection() as conn:
-        _get_authorized_session(conn, call_id, current_user.id)
+        row = _get_authorized_session(conn, call_id, current_user.id)
+        was_accepted = row["status"] == "accepted"
+        now = utc_now_iso()
         conn.execute(
             "UPDATE call_sessions SET status = 'ended', updated_at = ? WHERE id = ?",
-            (utc_now_iso(), call_id),
+            (now, call_id),
         )
+        if was_accepted:
+            reset_member_recurring_reminders(conn, row["caller_user_id"], row["member_id"])
+            conn.execute(
+                "UPDATE family_members SET last_contact_at = ?, updated_at = ? WHERE id = ? AND user_id = ?",
+                (now, now, row["member_id"], row["caller_user_id"]),
+            )
         updated = conn.execute(
             "SELECT * FROM call_sessions WHERE id = ?", (call_id,)
         ).fetchone()
@@ -284,6 +261,20 @@ def update_my_call_language(
         return _row_to_session(updated)
 
 
+@router.post("/{call_id}/attachments", response_model=List[MemoryMediaItem], status_code=201)
+async def upload_call_attachments(
+    call_id: str,
+    files: List[UploadFile] = File(...),
+    current_user: UserProfile = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
+) -> List[MemoryMediaItem]:
+    with get_connection() as conn:
+        row = _get_authorized_session(conn, call_id, current_user.id)
+        if row["status"] in ("declined", "ended"):
+            raise HTTPException(status_code=400, detail="Call is no longer active")
+    return await save_uploaded_files(files, settings)
+
+
 @router.post("/{call_id}/turn", response_model=CallTurnEvent, status_code=201)
 async def submit_call_turn(
     call_id: str,
@@ -291,6 +282,18 @@ async def submit_call_turn(
     current_user: UserProfile = Depends(get_current_user),
     settings: Settings = Depends(get_settings),
 ) -> CallTurnEvent:
+    cleaned_text = payload.text.strip()
+    attachments = [
+        m.model_dump()
+        for m in payload.attachments
+        if m.url.startswith("/api/memories/media/") and ".." not in m.url
+    ]
+    if not cleaned_text and not attachments:
+        raise HTTPException(
+            status_code=400,
+            detail="Please enter a message or attach a file.",
+        )
+
     with get_connection() as conn:
         row = _get_authorized_session(conn, call_id, current_user.id)
         if row["status"] in ("declined", "ended"):
@@ -303,17 +306,29 @@ async def submit_call_turn(
             row["callee_language"] if is_caller else row["caller_language"]
         )
 
-    translated = await translate_text(
-        text=payload.text,
-        source_language=src_lang,
-        target_language=tgt_lang,
-        settings=settings,
-    )
-    tts = await synthesize_speech(
-        text=translated["translated_text"],
-        language=tgt_lang,
-        settings=settings,
-    )
+    if cleaned_text:
+        translated = await translate_text(
+            text=cleaned_text,
+            source_language=src_lang,
+            target_language=tgt_lang,
+            settings=settings,
+        )
+        tts = await synthesize_speech(
+            text=translated["translated_text"],
+            language=tgt_lang,
+            settings=settings,
+        )
+        translated_text = translated["translated_text"]
+        audio_b64 = tts["audio_base64"]
+        audio_mime = tts["audio_mime_type"]
+        use_fallback = int(tts["use_browser_speech_fallback"])
+        mode = translated["mode"]
+    else:
+        translated_text = ""
+        audio_b64 = None
+        audio_mime = None
+        use_fallback = 0
+        mode = "live" if settings.has_sarvam_key else "demo"
 
     now = utc_now_iso()
     with get_connection() as conn:
@@ -322,21 +337,22 @@ async def submit_call_turn(
             INSERT INTO call_turns (
                 call_id, sender_user_id, sender_name, original_text, translated_text,
                 source_language, target_language, audio_base64, audio_mime_type,
-                use_browser_speech_fallback, mode, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                use_browser_speech_fallback, mode, attachments_json, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 call_id,
                 current_user.id,
                 current_user.name,
-                payload.text.strip(),
-                translated["translated_text"],
+                cleaned_text,
+                translated_text,
                 src_lang,
                 tgt_lang,
-                tts["audio_base64"],
-                tts["audio_mime_type"],
-                int(tts["use_browser_speech_fallback"]),
-                translated["mode"],
+                audio_b64,
+                audio_mime,
+                use_fallback,
+                mode,
+                json.dumps(attachments),
                 now,
             ),
         )

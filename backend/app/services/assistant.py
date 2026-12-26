@@ -2,12 +2,13 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import List
+import re
+from typing import Any, Dict, List
 
 import httpx
 
 from ..config import Settings
-from ..models import ConversationStarter, LanguageCode
+from ..models import ConversationStarter, LanguageCode, MemoryType
 from .sarvam import LANGUAGE_LABELS, sarvam_chat_complete, translate_text
 
 logger = logging.getLogger(__name__)
@@ -33,6 +34,27 @@ def _days_since(iso_str: str | None) -> int | None:
         return None
 
 
+def _heuristic_structured_data(memory_type: MemoryType, source_text: str) -> Dict[str, Any]:
+    lines = [ln.strip("-• ").strip() for ln in re.split(r"[\n.;]+", source_text) if ln.strip()]
+    if memory_type == "recipe":
+        ingredients = [ln for ln in lines if any(w in ln.lower() for w in ("cup", "spoon", "tsp", "tbsp", "gram", "ghee", "salt", "sugar", "milk", "carrot", "mango", "oil", "spice", "masala", "water"))]
+        steps = [ln for ln in lines if ln not in ingredients]
+        return {
+            "ingredients": (ingredients or lines[:2])[:6],
+            "steps": (steps or lines)[:6],
+        }
+    if memory_type == "care_note":
+        return {
+            "action_items": lines[:5],
+            "follow_up_date": "",
+        }
+    if memory_type == "story":
+        return {
+            "takeaway": lines[0] if lines else source_text[:120],
+        }
+    return {}
+
+
 async def generate_conversation_starters(
     member: dict,
     caller_language: LanguageCode,
@@ -47,7 +69,6 @@ async def generate_conversation_starters(
     days_ago = _days_since(member.get("last_contact_at"))
     last_summary = member.get("last_contact_summary", "")
 
-    # Try live LLM if Gemini or Sarvam chat is configured
     if settings.gemini_api_key.strip():
         try:
             prompt = (
@@ -108,7 +129,7 @@ async def generate_conversation_starters(
                 f"who prefers {LANGUAGE_LABELS.get(member_lang, member_lang)} and enjoys {', '.join(interests) or 'family updates'}. "
                 f"Last call was {days_ago if days_ago is not None else 'a few'} days ago ({last_summary}). "
                 f"Focus: {mode_focus}. User context: {context or 'regular warm check-in'}. "
-                f"Return a JSON object with key \"starters\" containing a list of 3 objects, each with keys: "
+                f'Return a JSON object with key "starters" containing a list of 3 objects, each with keys: '
                 f"category (one of starter, silence_breaker, gentle_checkin), "
                 f"prompt_caller_language (in {caller_language}), prompt_member_language (in {member_lang}), "
                 f"why_it_helps, topic_tag."
@@ -143,7 +164,6 @@ async def generate_conversation_starters(
         except Exception as exc:
             logger.warning("Sarvam chat starter generation failed, using curated fallback: %s", exc)
 
-    # Smart interest-aware curated bilingual templates (Demo Mode)
     primary_interest = interests[0] if interests else "daily life"
     secondary_interest = interests[1] if len(interests) > 1 else "favorite food"
 
@@ -188,7 +208,6 @@ async def generate_conversation_starters(
             "Current moment",
         )
 
-    # Prioritize requested focus first
     ordered = sorted(base_prompts, key=lambda x: 0 if x[0] == mode_focus else 1)
 
     starters: List[ConversationStarter] = []
@@ -231,6 +250,7 @@ async def summarize_memory_with_consent(
     caller_consent: bool,
     callee_consent: bool,
     settings: Settings,
+    memory_type: MemoryType = "general",
 ) -> dict:
     if not (caller_consent and callee_consent):
         raise ValueError("Explicit consent from both participants is required before generating an AI summary.")
@@ -244,14 +264,23 @@ async def summarize_memory_with_consent(
     ]
     combined_source = "\n".join(transcript_lines) if transcript_lines else cleaned_notes
 
+    type_instruction = {
+        "recipe": 'Also include "structured_data": {"ingredients": [str], "steps": [str]}.',
+        "care_note": 'Also include "structured_data": {"action_items": [str], "follow_up_date": str}.',
+        "story": 'Also include "structured_data": {"takeaway": str}.',
+        "general": 'Also include "structured_data": {}.',
+    }[memory_type]
+
+    prompt = (
+        f"Summarize this consented family call with {member_name} ({member['relationship']}) "
+        f"as memory type '{memory_type}' into a warm 1-2 sentence memory note, a short title (max 7 words), and 3 short tags. "
+        f"{type_instruction}\n"
+        f"Content:\n{combined_source}\nNotes:\n{cleaned_notes}\n"
+        f'Return strict JSON: {{"summary": str, "suggested_title": str, "suggested_tags": [str], "structured_data": object}}'
+    )
+
     if settings.gemini_api_key.strip() and combined_source:
         try:
-            prompt = (
-                f"Summarize this consented family call with {member_name} ({member['relationship']}) "
-                f"into a warm 1-2 sentence memory note, a short title (max 7 words), and 3 short tags. "
-                f"Content:\n{combined_source}\nNotes:\n{cleaned_notes}\n"
-                f"Return strict JSON: {{\"summary\": str, \"suggested_title\": str, \"suggested_tags\": [str]}}"
-            )
             async with httpx.AsyncClient(timeout=20.0) as client:
                 resp = await client.post(
                     "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
@@ -268,6 +297,7 @@ async def summarize_memory_with_consent(
                     "summary": parsed["summary"],
                     "suggested_title": parsed.get("suggested_title", f"Warm catch-up with {member_name}"),
                     "suggested_tags": parsed.get("suggested_tags", ["family", "call-memory"])[:4],
+                    "structured_data": parsed.get("structured_data") or _heuristic_structured_data(memory_type, combined_source),
                     "mode": "live",
                     "provider": "gemini-2.0-flash",
                     "note": "Live consented summary generated by Gemini.",
@@ -277,18 +307,13 @@ async def summarize_memory_with_consent(
 
     if settings.has_sarvam_key and combined_source:
         try:
-            prompt = (
-                f"Summarize this consented family call with {member_name} ({member['relationship']}) "
-                f"into a warm 1-2 sentence memory note, a short title (max 7 words), and 3 short tags. "
-                f"Content:\n{combined_source}\nNotes:\n{cleaned_notes}\n"
-                f"Return strict JSON: {{\"summary\": str, \"suggested_title\": str, \"suggested_tags\": [str]}}"
-            )
-            raw = await sarvam_chat_complete(prompt, settings, max_tokens=512)
+            raw = await sarvam_chat_complete(prompt, settings, max_tokens=600)
             parsed = _parse_json_payload(raw)
             return {
                 "summary": parsed["summary"],
                 "suggested_title": parsed.get("suggested_title", f"Warm catch-up with {member_name}"),
                 "suggested_tags": parsed.get("suggested_tags", ["family", "call-memory"])[:4],
+                "structured_data": parsed.get("structured_data") or _heuristic_structured_data(memory_type, combined_source),
                 "mode": "live",
                 "provider": "sarvam-105b-conversations",
                 "note": "Live consented summary generated by Sarvam AI.",
@@ -296,7 +321,6 @@ async def summarize_memory_with_consent(
         except Exception as exc:
             logger.warning("Sarvam chat summary failed, using demo summarizer: %s", exc)
 
-    # Demo Mode summary synthesis
     snippet = cleaned_notes or (transcript_lines[0] if transcript_lines else f"Shared a warm catch-up call with {member_name}.")
     if len(snippet) > 150:
         snippet = snippet[:147].rstrip() + "..."
@@ -307,6 +331,7 @@ async def summarize_memory_with_consent(
         "summary": f"Warm catch-up with {member_name}: {snippet}",
         "suggested_title": f"Catch-up moment with {member_name}",
         "suggested_tags": tags[:4],
+        "structured_data": _heuristic_structured_data(memory_type, combined_source or snippet),
         "mode": "demo",
         "provider": "demo-summarizer",
         "note": "Demo Mode: Short summary created locally only after both participants consented.",

@@ -92,6 +92,10 @@ def decode_access_token(token: str, settings: Settings) -> str:
 
 
 def row_to_user_profile(row) -> UserProfile:
+    keys = row.keys() if hasattr(row, "keys") else ()
+    show_festivals = (
+        bool(row["show_festival_reminders"]) if "show_festival_reminders" in keys else True
+    )
     return UserProfile(
         id=row["id"],
         name=row["name"],
@@ -103,6 +107,7 @@ def row_to_user_profile(row) -> UserProfile:
         high_contrast=bool(row["high_contrast"]),
         voice_assisted_cues=bool(row["voice_assisted_cues"]),
         auto_play_translated_tts=bool(row["auto_play_translated_tts"]),
+        show_festival_reminders=show_festivals,
         created_at=row["created_at"],
     )
 

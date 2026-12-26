@@ -57,7 +57,7 @@ def update_user_settings(
             UPDATE users
             SET name = ?, city = ?, preferred_language = ?,
                 senior_mode = ?, high_contrast = ?, voice_assisted_cues = ?,
-                auto_play_translated_tts = ?, updated_at = ?
+                auto_play_translated_tts = ?, show_festival_reminders = ?, updated_at = ?
             WHERE id = ?
             """,
             (
@@ -68,6 +68,7 @@ def update_user_settings(
                 int(merged.high_contrast),
                 int(merged.voice_assisted_cues),
                 int(merged.auto_play_translated_tts),
+                int(merged.show_festival_reminders),
                 utc_now_iso(),
                 current_user.id,
             ),

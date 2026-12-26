@@ -1,73 +1,90 @@
-# Call Family More — Resolution 06
+# Famili — Multilingual Voice-First Family Connection Platform
 
-A warm, multilingual, voice-first hackathon MVP that helps students, working adults, and elderly family members stay meaningfully connected across distances and Indian languages.
-
-## Features Built
-
-1. **Welcome & Onboarding (`/welcome`)**: Personalize your caller profile, choose your preferred language, toggle Accessible Senior Mode, or jump straight into the 2-minute demo flow.
-2. **Family Dashboard (`/`)**: Friendly profile cards with custom SVG illustrations, preferred language badges, last interaction summary, upcoming call reminder banner, and prominent **Call Now** actions.
-3. **Add & Edit Family Members (`/family/new`, `/family/[id]/edit`)**: Manage loved ones, preferred languages (`en-IN`, `hi-IN`, `ta-IN`, `te-IN`, `mr-IN`, `kn-IN`, `bn-IN`, `gu-IN`), interests, care notes, and check-in goals.
-4. **Multilingual Voice Calling (`/call/[id]`)**:
-   - Dual participant language selectors.
-   - Live translated bilingual captions with honest `Demo Mode` vs `Live Sarvam AI` indicators.
-   - WebRTC peer-to-peer audio + FastAPI WebSocket signaling (`/ws/call/{room_id}`) with a **Copy 2-Tab Call Link** button.
-   - Microphone capture (`MediaRecorder` -> `/api/voice/stt`), text input fallback, and a **Play Demo Turn** stepper for reliable live demos.
-   - Embedded **AI Conversation Assistant** drawer right inside the call.
-   - Post-call **Mutual Consent Memory Prompt** before summarizing or saving anything.
-5. **AI Family Conversation Assistant (`/assistant`)**: Interest-aware conversation starters, awkward-silence breakers, and gentle check-ins in both the caller's and family member's language.
-6. **Smart Call Reminders (`/reminders`)**: One-time and recurring reminders (`daily`, `every_3_days`, `weekly`, `biweekly`, `monthly`) with warm messages, **+2 Days** reschedule, **Done**, **Dismiss**, and **Delete** controls.
-7. **Consent-Based Family Memory Journal (`/memories`)**: Timeline of saved moments, filterable by family member, with strict server-side enforcement requiring both `caller_consent` and `callee_consent` before generating summaries or saving entries.
-8. **Settings & Accessible Senior Mode (`/settings`)**: One-click Senior Mode (larger typography, extra-large hit targets, simplified navigation, high contrast, and Read Aloud voice cues) plus integration transparency.
+Famili helps families separated by distance, busy schedules, and language barriers stay genuinely connected—supporting **real person-to-person calling** with **Sarvam AI live translation**, **shared family memories**, and a **smart family calendar**.
 
 ---
 
-## Architecture & Stack
+## Core Features
+
+### 1. Multi-User Accounts (Email + Phone Auth)
+- Register and sign in using **both Email and Phone Number** plus password (`POST /api/auth/register`, `POST /api/auth/login`).
+- Strict per-user data isolation in SQLite (`users`, `family_members`, `reminders`, `memories`, `family_events`, `voice_postcards`, `call_sessions`, `call_turns`).
+- Zero fake or seeded placeholder data—every account starts clean with your real family circle.
+
+### 2. Real User-to-User Voice Calling & Live Translation (`/call/[id]`, `/call/live/[callId]`)
+- **Incoming Call Pop-Ups**: Calling a family member matches their registered Famili account (by email, phone number, or unique exact name) and rings their screen in real time with **Accept / Decline**.
+- **Directional Sarvam AI Translation**:
+  - **You speak your language** → Sarvam STT (`saaras:v3`) + Translation (`mayura:v1`) + TTS (`bulbul:v3`) delivers translated audio & captions **only to the receiver** (never echoed back to the speaker).
+  - Supports **Hindi, English, Tamil, Telugu, Marathi, Kannada, Bengali, and Gujarati**.
+- **Live Media & Document Sharing in Call Chat**:
+  - Share **images, videos, audio clips, and documents** (`.pdf`, `.doc`, `.docx`, `.xls`, `.xlsx`, `.txt`, `.csv`) inline during an active call (`POST /api/calls/{id}/attachments`).
+  - Tap **Add to Memories** directly on any shared file mid-call, or keep all shared files pre-loaded in the post-call consent modal.
+- **Memory-to-Call Loop**: Surfaces your latest consented memory with that person right above live captions (`"Last memory: ..."` + 1-tap **Ask About This**).
+
+### 3. Shared Two-Way Family Memory Journal (`/memories`)
+- **Mutual Consent Required**: Memories and summaries are saved only when **both participants** explicitly consent.
+- **Shared Two-Way Vault**: Consented memories automatically appear in both the creator's and matched family member's Memory Journals; either side can add photos/videos/audio/documents, react (`❤️`, `🙏`, `😊`), or revoke/delete the entry.
+- **Structured Memory Types**:
+  - **Story / Blessing** (with key takeaway)
+  - **Family Recipe** (auto-extracted ingredients & steps)
+  - **Care & Health Note** (action items & follow-ups)
+  - **Moment** (general memory + media)
+- **Senior "Listen to Memory Book" Mode**: Big **Play Story** button on every card that plays attached audio clips or reads the memory aloud in the user's preferred language via Sarvam `bulbul:v3` TTS.
+
+### 4. Visual Monthly Family Calendar, Auto-Resetting Reminders & Voice Postcards (`/reminders`)
+- **Monthly Calendar View**: Shows scheduled calls, completed real calls, custom family events (`birthday`, `anniversary`, `checkup`, `custom`), and opt-in **Indian Festival** nudges (2 days ahead).
+- **Smart Auto-Resetting Reminders**: Completing a real call automatically shifts recurring reminders (`daily`, `every_3_days`, `weekly`, `biweekly`, `monthly`) forward from today—preventing nagging right after you just spoke.
+- **Busy-Day Rescue (10s Voice Postcards)**: Instead of dismissing a reminder on a busy day, send a 10-second recorded or typed quick note—translated & spoken in your loved one's language on their dashboard while snoozing the reminder `+1 day`.
+
+### 5. AI Family Conversation Assistant (`/assistant` & In-Call Sidebar)
+- Generates personalized conversation starters, silence breakers, and gentle check-ins using **Sarvam Chat (`sarvam-105b-conversations`)**, **Gemini (`gemini-2.0-flash`)**, or local fallback templates, with Sarvam `bulbul:v3` **Listen** playback.
+
+### 6. Accessible Senior Mode & Mobile Hotspot Support (`/settings`)
+- One-click **Senior Mode** enlarges typography and hit targets, increases contrast, simplifies navigation, and highlights **Read Aloud / Play Story** controls.
+- **Automatic Mobile Hotspot Link**: Starting the backend automatically detects your active Wi-Fi/hotspot IPv4 address, prints the Mobile URL (`http://<LAN_IP>:3000`), and configures CORS + Next.js `allowedDevOrigins` + `/api/*` proxying automatically.
+
+---
+
+## Tech Stack
 
 - **Frontend**: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS, Lucide Icons
-- **Backend**: Python 3.11+, FastAPI, Uvicorn, Pydantic v2, SQLite (seeded automatically on first boot)
-- **Voice AI (Server-Side)**: Sarvam AI REST integration (`saaras:v3` STT, `mayura:v1` Translation, `bulbul:v3` TTS)
-- **Optional LLM**: Gemini (`gemini-2.0-flash`) for conversation starters & consented summaries
-- **Real-Time Signaling**: FastAPI WebSocket room manager + browser WebRTC `RTCPeerConnection`
+- **Backend**: Python 3.11+, FastAPI, Uvicorn, Pydantic v2, SQLite
+- **Voice & AI (Server-Side)**:
+  - Sarvam AI (`saaras:v3` STT, `mayura:v1` Translate, `bulbul:v3` TTS, `sarvam-105b-conversations` Chat)
+  - Optional Gemini (`gemini-2.0-flash`)
+- **Honest Demo Fallback**: When external API keys are absent, responses explicitly return `mode: "demo"` with browser SpeechSynthesis fallback.
 
 ---
 
-## Setup Instructions
+## Setup & Running Locally
 
 ### 1. Environment Variables
-
-Copy `.env.example` to `.env` in the repository root:
+Copy `.env.example` to `.env` in the repository root and set `SARVAM_API_KEY` (and optional `AUTH_SECRET` / `GEMINI_API_KEY`):
 
 ```bash
 cp .env.example .env
 ```
 
-All API keys are optional. Leave `SARVAM_API_KEY` and `GEMINI_API_KEY` blank to run in **Demo Mode**.
-
-### 2. Run the Backend (FastAPI)
+### 2. Start Backend (FastAPI)
 
 ```powershell
 cd backend
-# If .venv does not exist yet:
 uv venv .venv
 uv pip install --python .\.venv\Scripts\python.exe -r requirements.txt
-
-# Start FastAPI on port 8000
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-### 3. Run the Frontend (Next.js)
+On startup, the backend prints both your **Laptop URL** (`http://localhost:3000`) and detected **Mobile URL** (`http://<LAN_IP>:3000`).
 
-In a second terminal:
+### 3. Start Frontend (Next.js)
 
 ```powershell
 cd frontend
 npm install
-npm run dev
+npm run dev -- -H 0.0.0.0
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
-
-### One-Command Launch (Windows PowerShell)
+Or launch both together on Windows:
 
 ```powershell
 .\start.ps1
@@ -75,24 +92,16 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ---
 
-## Live Integrations vs. Demo Mode Transparency
+## Running Checks & Tests
 
-| Capability | When Live Keys Are Configured | When Keys Are Omitted (Demo Mode) |
-|---|---|---|
-| **Speech-to-Text** | Calls Sarvam AI `/speech-to-text` (`saaras:v3`) on server | Captures mic audio locally and returns a clearly labeled simulated sample transcript |
-| **Translation** | Calls Sarvam AI `/translate` (`mayura:v1`) across Indian languages | Uses realistic curated bilingual pairs + clearly labeled `[Demo ... Translation]` fallback |
-| **Text-to-Speech** | Calls Sarvam AI `/text-to-speech` (`bulbul:v3`) and plays returned audio | Uses browser Web Speech API (`speechSynthesis`) as a clearly labeled Demo fallback |
-| **AI Assistant & Memory Summary** | Calls Gemini (`gemini-2.0-flash`) when `GEMINI_API_KEY` is set | Generates warm interest-aware templates locally (`mode: "demo"`) |
-| **WebRTC & Persistence** | Always live via local FastAPI WebSocket signaling + SQLite database | Same live WebRTC signaling & SQLite database |
+```powershell
+# Backend tests (10 integration & unit tests)
+cd backend
+.\.venv\Scripts\python.exe -m pytest -v
 
-Every response from the backend carries `mode: "live" | "demo"` and the UI displays an unmistakable **Demo Mode (Simulated)** or **Live Sarvam AI** badge so simulated interactions are never presented as live API calls.
-
----
-
-## 2-Minute Hackathon Presentation Flow
-
-1. **0:00 – 0:25 | Dashboard & Warm Reminder**: Open `/` as **Aarav (Bengaluru)**. Point out the warm cream/coral UI, sample Indian family profiles, and the reminder nudge: *"It's been 4 days since you spoke with Maa. Ask how her terrace jasmine plants are blooming!"*
-2. **0:25 – 0:55 | Bilingual Voice Call**: Click **Demo: Call Maa (Sunita)**. Show Aarav (`English`) ↔ Maa (`Hindi`) language selectors and live WebRTC room status. Click **Play Demo Turn 1/4** and **2/4** (or speak into the mic) to show English ↔ Hindi translated captions + voice playback.
-3. **0:55 – 1:25 | AI Conversation Assistant**: In the right panel, switch to **Silence Helper** or **Starters**, showing a prompt tailored to Maa's saved interest (*Terrace gardening*) in both English and Hindi. Click **Say This** to send it straight into the call.
-4. **1:25 – 1:45 | Consent-First Memory Journal**: Click **End Call**. Show the **Save a Family Memory?** dialog requiring explicit consent checkboxes from **both** Aarav and Maa before generating a short summary. Save it and view it on `/memories`.
-5. **1:45 – 2:00 | Accessible Senior Mode**: Toggle **Senior Mode** in the top bar (or visit `/settings`) to show enlarged buttons, high-contrast navy-on-cream styling, simplified navigation, and **Read Aloud** accessibility for elderly parents.
+# Frontend typecheck, lint, and production build
+cd frontend
+npx tsc --noEmit
+npm run lint
+npm run build
+```

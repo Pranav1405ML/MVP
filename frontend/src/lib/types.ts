@@ -29,6 +29,7 @@ export interface UserProfile {
   high_contrast: boolean;
   voice_assisted_cues: boolean;
   auto_play_translated_tts: boolean;
+  show_festival_reminders: boolean;
   created_at: string;
 }
 
@@ -102,13 +103,21 @@ export interface Reminder {
   updated_at: string;
 }
 
+export type MemoryType = "general" | "recipe" | "story" | "care_note";
+
 export interface MemoryMediaItem {
   id: string;
   filename: string;
   url: string;
   content_type: string;
-  media_type: "image" | "video" | "audio";
+  media_type: "image" | "video" | "audio" | "document";
   size_bytes: number;
+}
+
+export interface MemoryReaction {
+  user_id: string;
+  user_name: string;
+  emoji: string;
 }
 
 export interface MemoryEntry {
@@ -121,11 +130,95 @@ export interface MemoryEntry {
   notes: string;
   ai_summary?: string | null;
   summary_mode: "none" | "live" | "demo";
+  memory_type: MemoryType;
+  structured_data: {
+    ingredients?: string[];
+    steps?: string[];
+    action_items?: string[];
+    follow_up_date?: string;
+    takeaway?: string;
+  };
   mood: string;
   tags: string[];
   media: MemoryMediaItem[];
+  shared_user_id?: string | null;
+  shared_by_name?: string | null;
+  shared_with_name?: string | null;
+  reactions: MemoryReaction[];
   caller_consent: boolean;
   callee_consent: boolean;
+  created_at: string;
+}
+
+export interface MemoryLatestResponse {
+  latest: MemoryEntry | null;
+  throwback: MemoryEntry | null;
+}
+
+export interface MemoryListenResponse {
+  text_spoken: string;
+  language: LanguageCode;
+  audio_base64?: string | null;
+  audio_mime_type?: string | null;
+  use_browser_speech_fallback: boolean;
+  mode: "live" | "demo";
+}
+
+export type FamilyEventType =
+  | "birthday"
+  | "anniversary"
+  | "checkup"
+  | "festival"
+  | "custom";
+
+export interface FamilyEvent {
+  id: string;
+  user_id: string;
+  member_id?: string | null;
+  member_name?: string | null;
+  title: string;
+  event_date: string;
+  event_type: FamilyEventType;
+  recurring_yearly: boolean;
+  created_at: string;
+}
+
+export interface CalendarItem {
+  id: string;
+  date: string;
+  kind: "reminder" | "completed_call" | "event" | "festival";
+  title: string;
+  subtitle: string;
+  member_id?: string | null;
+  member_name?: string | null;
+  status: string;
+  event_type?: string | null;
+  is_soon: boolean;
+}
+
+export interface CalendarResponse {
+  month: string;
+  show_festivals: boolean;
+  items: CalendarItem[];
+  upcoming_events: CalendarItem[];
+}
+
+export interface VoicePostcard {
+  id: string;
+  sender_user_id: string;
+  sender_name: string;
+  recipient_user_id?: string | null;
+  member_id: string;
+  reminder_id?: string | null;
+  original_text: string;
+  translated_text: string;
+  source_language: LanguageCode;
+  target_language: LanguageCode;
+  audio_base64?: string | null;
+  audio_mime_type?: string | null;
+  use_browser_speech_fallback: boolean;
+  mode: "live" | "demo";
+  is_read: boolean;
   created_at: string;
 }
 
@@ -205,6 +298,7 @@ export interface CallTurnEvent {
   audio_mime_type?: string | null;
   use_browser_speech_fallback: boolean;
   mode: "live" | "demo";
+  attachments: MemoryMediaItem[];
   created_at: string;
 }
 

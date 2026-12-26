@@ -82,6 +82,18 @@ export default function SettingsPage() {
           />
         </label>
 
+        <label className="flex items-center justify-between gap-4 rounded-[12px] bg-[var(--cfm-cream)] border border-[var(--cfm-border)] p-4 cursor-pointer">
+          <span className="font-bold text-sm">Show Indian Festivals on Calendar</span>
+          <input
+            type="checkbox"
+            checked={user.show_festival_reminders}
+            onChange={(e) =>
+              updateSettings({ show_festival_reminders: e.target.checked })
+            }
+            className="w-5 h-5 accent-[var(--cfm-coral)]"
+          />
+        </label>
+
         <button
           type="button"
           onClick={() => speakWithBrowser("Voice playback ready.", "en-IN")}

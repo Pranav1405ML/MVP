@@ -1,20 +1,27 @@
 import {
   AssistantStarterResponse,
   AuthResponse,
+  CalendarResponse,
   CallSession,
   CallSyncResponse,
   CallTurnEvent,
+  FamilyEvent,
+  FamilyEventType,
   FamilyMember,
   FamilyMemberInput,
   LanguageCode,
   LoginInput,
   MemoryEntry,
+  MemoryLatestResponse,
+  MemoryListenResponse,
   MemoryMediaItem,
+  MemoryType,
   RegisterInput,
   Reminder,
   ReminderCadence,
   SystemStatus,
   UserProfile,
+  VoicePostcard,
   VoiceTurnResult,
 } from "./types";
 
@@ -113,6 +120,7 @@ export const api = {
         | "high_contrast"
         | "voice_assisted_cues"
         | "auto_play_translated_tts"
+        | "show_festival_reminders"
       >
     >
   ) =>
@@ -172,11 +180,36 @@ export const api = {
       method: "DELETE",
     }),
 
-  listMemories: (memberId?: string) =>
-    apiFetch<MemoryEntry[]>(
-      memberId
-        ? `/api/memories?member_id=${encodeURIComponent(memberId)}`
-        : "/api/memories"
+  listCalendar: (month: string) =>
+    apiFetch<CalendarResponse>(
+      `/api/reminders/calendar?month=${encodeURIComponent(month)}`
+    ),
+  createFamilyEvent: (payload: {
+    member_id?: string | null;
+    title: string;
+    event_date: string;
+    event_type: FamilyEventType;
+    recurring_yearly?: boolean;
+  }) =>
+    apiFetch<FamilyEvent>("/api/reminders/events", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  deleteFamilyEvent: (eventId: string) =>
+    apiFetch<{ deleted: boolean; id: string }>(`/api/reminders/events/${eventId}`, {
+      method: "DELETE",
+    }),
+
+  listMemories: (memberId?: string, memoryType?: MemoryType) => {
+    const params = new URLSearchParams();
+    if (memberId) params.set("member_id", memberId);
+    if (memoryType) params.set("memory_type", memoryType);
+    const qs = params.toString();
+    return apiFetch<MemoryEntry[]>(qs ? `/api/memories?${qs}` : "/api/memories");
+  },
+  getLatestMemory: (memberId: string) =>
+    apiFetch<MemoryLatestResponse>(
+      `/api/memories/latest?member_id=${encodeURIComponent(memberId)}`
     ),
   uploadMemoryMedia: (files: File[]) => {
     const form = new FormData();
@@ -190,6 +223,8 @@ export const api = {
     member_id: string;
     title: string;
     notes: string;
+    memory_type?: MemoryType;
+    structured_data?: Record<string, unknown>;
     mood: string;
     tags: string[];
     media?: MemoryMediaItem[];
@@ -202,10 +237,38 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  attachMemoryMedia: (memoryId: string, mediaItems: MemoryMediaItem[]) =>
+    apiFetch<MemoryEntry>(`/api/memories/${memoryId}/media`, {
+      method: "POST",
+      body: JSON.stringify(mediaItems),
+    }),
+  reactToMemory: (memoryId: string, emoji: string) =>
+    apiFetch<MemoryEntry>(`/api/memories/${memoryId}/react`, {
+      method: "POST",
+      body: JSON.stringify({ emoji }),
+    }),
+  listenToMemory: (memoryId: string) =>
+    apiFetch<MemoryListenResponse>(`/api/memories/${memoryId}/listen`, {
+      method: "POST",
+    }),
   deleteMemory: (id: string) =>
     apiFetch<{ deleted: boolean; id: string }>(`/api/memories/${id}`, {
       method: "DELETE",
     }),
+
+  listPostcards: () => apiFetch<VoicePostcard[]>("/api/postcards"),
+  sendPostcard: (payload: {
+    member_id: string;
+    reminder_id?: string | null;
+    text: string;
+    source_language?: LanguageCode;
+  }) =>
+    apiFetch<VoicePostcard>("/api/postcards", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  markPostcardRead: (id: string) =>
+    apiFetch<VoicePostcard>(`/api/postcards/${id}/read`, { method: "POST" }),
 
   voiceTurn: (payload: {
     speaker_role: "caller" | "callee";
@@ -278,10 +341,19 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ language }),
     }),
+  uploadCallAttachments: (callId: string, files: File[]) => {
+    const form = new FormData();
+    files.forEach((f) => form.append("files", f, f.name));
+    return apiFetch<MemoryMediaItem[]>(`/api/calls/${callId}/attachments`, {
+      method: "POST",
+      body: form,
+    });
+  },
   sendCallTurn: (
     callId: string,
     payload: {
-      text: string;
+      text?: string;
+      attachments?: MemoryMediaItem[];
       source_language?: LanguageCode;
       target_language?: LanguageCode;
     }

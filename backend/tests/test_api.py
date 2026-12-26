@@ -309,7 +309,7 @@ def test_memory_media_upload_serve_and_delete(client: TestClient):
     bad = client.post(
         "/api/memories/media",
         headers=headers,
-        files=[("files", ("notes.txt", b"hello", "text/plain"))],
+        files=[("files", ("program.exe", b"MZ", "application/x-msdownload"))],
     )
     assert bad.status_code == 400
 
@@ -354,3 +354,214 @@ def test_memory_media_upload_serve_and_delete(client: TestClient):
     deleted = client.delete(f"/api/memories/{mem.json()['id']}", headers=headers)
     assert deleted.status_code == 200
     assert client.get(media[0]["url"]).status_code == 404
+
+
+def test_shared_vault_structured_types_latest_and_listen(client: TestClient):
+    pratik = _register_user(client, "Pratik", "pratik2@example.com", "9811111112")
+    preeti = _register_user(client, "Preeti", "preeti2@example.com", "9822222223")
+    h_pratik = {"Authorization": f"Bearer {pratik['access_token']}"}
+    h_preeti = {"Authorization": f"Bearer {preeti['access_token']}"}
+
+    mem_card = client.post(
+        "/api/family",
+        headers=h_pratik,
+        json={
+            "name": "Preeti",
+            "relationship": "Sister",
+            "preferred_language": "hi-IN",
+            "phone_hint": "9822222223",
+        },
+    ).json()
+
+    created = client.post(
+        "/api/memories",
+        headers=h_pratik,
+        json={
+            "member_id": mem_card["id"],
+            "title": "Maa's Gajar Halwa Recipe",
+            "notes": "2 cups grated carrots\n1 spoon ghee\nSlow roast carrots in ghee before adding milk.",
+            "memory_type": "recipe",
+            "caller_consent": True,
+            "callee_consent": True,
+            "generate_ai_summary": True,
+        },
+    )
+    assert created.status_code == 201
+    entry = created.json()
+    assert entry["memory_type"] == "recipe"
+    assert entry["shared_user_id"] == preeti["user"]["id"]
+    assert "ingredients" in entry["structured_data"]
+
+    # Shared memory appears in Preeti's Memory Journal too
+    preeti_list = client.get("/api/memories", headers=h_preeti).json()
+    assert len(preeti_list) == 1
+    assert preeti_list[0]["id"] == entry["id"]
+
+    # Latest memory loop returns it for Pratik
+    latest = client.get(
+        f"/api/memories/latest?member_id={mem_card['id']}", headers=h_pratik
+    ).json()
+    assert latest["latest"]["id"] == entry["id"]
+
+    # Preeti can react and listen
+    reacted = client.post(
+        f"/api/memories/{entry['id']}/react",
+        headers=h_preeti,
+        json={"emoji": "❤️"},
+    )
+    assert reacted.status_code == 200
+    assert len(reacted.json()["reactions"]) == 1
+
+    listen = client.post(f"/api/memories/{entry['id']}/listen", headers=h_preeti)
+    assert listen.status_code == 200
+    assert listen.json()["language"] == "en-IN"
+
+    # Either participant can revoke/delete the shared memory
+    assert client.delete(f"/api/memories/{entry['id']}", headers=h_preeti).status_code == 200
+    assert client.get("/api/memories", headers=h_pratik).json() == []
+
+
+def test_calendar_events_auto_reset_and_voice_postcards(client: TestClient):
+    pratik = _register_user(client, "Pratik", "pratik3@example.com", "9811111113")
+    preeti = _register_user(client, "Preeti", "preeti3@example.com", "9822222224")
+    h_pratik = {"Authorization": f"Bearer {pratik['access_token']}"}
+    h_preeti = {"Authorization": f"Bearer {preeti['access_token']}"}
+
+    mem_card = client.post(
+        "/api/family",
+        headers=h_pratik,
+        json={
+            "name": "Preeti",
+            "relationship": "Sister",
+            "preferred_language": "hi-IN",
+            "phone_hint": "9822222224",
+        },
+    ).json()
+
+    # Create a recurring reminder due right now
+    rem = client.post(
+        "/api/reminders",
+        headers=h_pratik,
+        json={
+            "member_id": mem_card["id"],
+            "title": "Check in with Preeti",
+            "scheduled_for": "2026-12-26T10:00:00+00:00",
+            "cadence": "every_3_days",
+        },
+    ).json()
+
+    # Send a Busy-Day Voice Postcard instead of dismissing -> snoozes reminder + delivers to Preeti
+    pcd = client.post(
+        "/api/postcards",
+        headers=h_pratik,
+        json={
+            "member_id": mem_card["id"],
+            "reminder_id": rem["id"],
+            "text": "Stuck in lab, calling tomorrow!",
+        },
+    )
+    assert pcd.status_code == 201
+    assert pcd.json()["recipient_user_id"] == preeti["user"]["id"]
+
+    preeti_cards = client.get("/api/postcards", headers=h_preeti).json()
+    assert len(preeti_cards) == 1
+    assert preeti_cards[0]["is_read"] is False
+    assert (
+        client.post(
+            f"/api/postcards/{preeti_cards[0]['id']}/read", headers=h_preeti
+        ).json()["is_read"]
+        is True
+    )
+
+    # Create a family event & complete a real call -> auto-resets recurring reminder
+    evt = client.post(
+        "/api/reminders/events",
+        headers=h_pratik,
+        json={
+            "member_id": mem_card["id"],
+            "title": "Preeti Birthday",
+            "event_date": "2026-12-27",
+            "event_type": "birthday",
+        },
+    )
+    assert evt.status_code == 201
+
+    call = client.post(
+        "/api/calls/start", headers=h_pratik, json={"member_id": mem_card["id"]}
+    ).json()
+    client.post(f"/api/calls/{call['id']}/accept", headers=h_preeti)
+    client.post(f"/api/calls/{call['id']}/end", headers=h_pratik)
+
+    # Verify calendar aggregates reminder, completed call, birthday event, and Christmas festival
+    cal = client.get("/api/reminders/calendar?month=2026-12", headers=h_pratik).json()
+    kinds = {item["kind"] for item in cal["items"]}
+    assert "completed_call" in kinds
+    assert "event" in kinds
+    assert "festival" in kinds
+
+
+def test_call_chat_document_and_image_attachments_saved_to_memories(client: TestClient):
+    pratik = _register_user(client, "Pratik", "pratik4@example.com", "9811111114")
+    preeti = _register_user(client, "Preeti", "preeti4@example.com", "9822222225")
+    h_pratik = {"Authorization": f"Bearer {pratik['access_token']}"}
+    h_preeti = {"Authorization": f"Bearer {preeti['access_token']}"}
+
+    mem_card = client.post(
+        "/api/family",
+        headers=h_pratik,
+        json={
+            "name": "Preeti",
+            "relationship": "Sister",
+            "preferred_language": "hi-IN",
+            "phone_hint": "9822222225",
+        },
+    ).json()
+
+    call = client.post(
+        "/api/calls/start", headers=h_pratik, json={"member_id": mem_card["id"]}
+    ).json()
+    client.post(f"/api/calls/{call['id']}/accept", headers=h_preeti)
+
+    # Upload a PDF document during the active call
+    up = client.post(
+        f"/api/calls/{call['id']}/attachments",
+        headers=h_pratik,
+        files=[("files", ("prescription.pdf", b"%PDF-1.4 sample", "application/pdf"))],
+    )
+    assert up.status_code == 201
+    attachments = up.json()
+    assert attachments[0]["media_type"] == "document"
+
+    # Send attachment-only turn (no text needed)
+    turn = client.post(
+        f"/api/calls/{call['id']}/turn",
+        headers=h_pratik,
+        json={"text": "", "attachments": attachments},
+    )
+    assert turn.status_code == 201
+    assert len(turn.json()["attachments"]) == 1
+
+    # Preeti receives the document in call sync
+    sync = client.get(
+        f"/api/calls/{call['id']}/sync?after_seq=0", headers=h_preeti
+    ).json()
+    assert len(sync["turns"]) == 1
+    assert sync["turns"][0]["attachments"][0]["filename"] == "prescription.pdf"
+
+    # Save the shared document directly into Memories -> visible to both users
+    saved_mem = client.post(
+        "/api/memories",
+        headers=h_pratik,
+        json={
+            "member_id": mem_card["id"],
+            "title": "Doctor Prescription",
+            "notes": "Shared during our call.",
+            "memory_type": "care_note",
+            "media": attachments,
+            "caller_consent": True,
+            "callee_consent": True,
+        },
+    )
+    assert saved_mem.status_code == 201
+    assert saved_mem.json()["media"][0]["media_type"] == "document"
+    assert len(client.get("/api/memories", headers=h_preeti).json()) == 1

@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from ..auth import get_current_user
 from ..database import get_connection, new_id, utc_now_iso
 from ..models import FamilyMember, FamilyMemberCreate, FamilyMemberUpdate, UserProfile
+from .reminders import reset_member_recurring_reminders
 
 router = APIRouter(prefix="/api/family", tags=["family"])
 
@@ -180,6 +181,7 @@ def touch_last_contact(
             """,
             (now, summary, now, member_id, current_user.id),
         )
+        reset_member_recurring_reminders(conn, current_user.id, member_id)
         updated = conn.execute(
             "SELECT * FROM family_members WHERE id = ? AND user_id = ?",
             (member_id, current_user.id),
