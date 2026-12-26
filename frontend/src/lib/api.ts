@@ -204,6 +204,19 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  tts: (payload: { text: string; language: LanguageCode; speaker?: string }) =>
+    apiFetch<{
+      audio_base64: string | null;
+      audio_mime_type: string | null;
+      use_browser_speech_fallback: boolean;
+      mode: "live" | "demo";
+      provider: string;
+      note: string;
+    }>("/api/voice/tts", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
   speechToText: (audioBlob: Blob, languageCode: LanguageCode) => {
     const form = new FormData();
     form.append("audio", audioBlob, "recording.webm");

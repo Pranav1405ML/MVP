@@ -54,7 +54,6 @@ async def translate_text(
                         "target_language_code": target_language,
                         "model": "mayura:v1",
                         "mode": "formal",
-                        "enable_preprocessing": True,
                     },
                 )
                 resp.raise_for_status()
@@ -204,3 +203,35 @@ async def transcribe_audio(
         "provider": "stt-unconfigured",
         "note": "SARVAM_API_KEY not configured.",
     }
+
+
+async def sarvam_chat_complete(
+    prompt: str,
+    settings: Settings,
+    system_prompt: str = "You are a warm, culturally sensitive Indian family assistant. Always respond with valid JSON only.",
+    model: str = "sarvam-105b-conversations",
+    max_tokens: int = 1024,
+    temperature: float = 0.5,
+) -> str:
+    """Call Sarvam AI /v2/chat/completions and return the assistant message content."""
+    async with httpx.AsyncClient(timeout=25.0) as client:
+        resp = await client.post(
+            f"{settings.sarvam_base_url.rstrip('/')}/v2/chat/completions",
+            headers={
+                "api-subscription-key": settings.sarvam_api_key,
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": model,
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": prompt},
+                ],
+                "max_tokens": max_tokens,
+                "temperature": temperature,
+                "response_format": {"type": "json_object"},
+            },
+        )
+        resp.raise_for_status()
+        payload = resp.json()
+        return payload["choices"][0]["message"]["content"]

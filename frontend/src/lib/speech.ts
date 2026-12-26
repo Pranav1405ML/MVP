@@ -10,12 +10,34 @@ export function speakWithBrowser(text: string, lang: LanguageCode | string): voi
     utterance.lang = lang;
     utterance.rate = 0.94;
     utterance.pitch = 1.02;
-    const voices = window.speechSynthesis.getVoices();
-    const matched =
-      voices.find((v) => v.lang.toLowerCase() === lang.toLowerCase()) ||
-      voices.find((v) => v.lang.toLowerCase().startsWith(lang.split("-")[0].toLowerCase()));
-    if (matched) utterance.voice = matched;
-    window.speechSynthesis.speak(utterance);
+
+    let spoken = false;
+    const doSpeak = () => {
+      if (spoken) return;
+      spoken = true;
+      const voices = window.speechSynthesis.getVoices();
+      const lowerLang = lang.toLowerCase();
+      const prefix = lowerLang.split("-")[0];
+      const matched =
+        voices.find((v) => v.lang.toLowerCase() === lowerLang) ||
+        voices.find((v) => v.lang.toLowerCase().startsWith(prefix)) ||
+        // Devanagari script fallback when mr-IN browser voice is missing
+        (prefix === "mr"
+          ? voices.find((v) => v.lang.toLowerCase().startsWith("hi"))
+          : undefined);
+      if (matched) {
+        utterance.voice = matched;
+        utterance.lang = matched.lang;
+      }
+      window.speechSynthesis.speak(utterance);
+    };
+
+    if (window.speechSynthesis.getVoices().length === 0) {
+      window.speechSynthesis.addEventListener("voiceschanged", doSpeak, { once: true });
+      setTimeout(doSpeak, 150);
+    } else {
+      doSpeak();
+    }
   } catch {
     // Ignore browser speech errors gracefully
   }

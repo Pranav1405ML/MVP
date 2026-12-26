@@ -5,7 +5,7 @@ import Link from "next/link";
 import { PhoneCall, RefreshCw, Sparkles, Volume2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { getLanguageMeta } from "@/lib/languages";
-import { speakWithBrowser } from "@/lib/speech";
+import { playBase64AudioOrBrowser, speakWithBrowser } from "@/lib/speech";
 import { ConversationStarter, FamilyMember } from "@/lib/types";
 import { useApp } from "@/components/AppContext";
 import { ModeBadge } from "@/components/ModeBadge";
@@ -19,6 +19,31 @@ export default function AssistantPage() {
   const [starters, setStarters] = useState<ConversationStarter[]>([]);
   const [mode, setMode] = useState<"live" | "demo">("demo");
   const [loading, setLoading] = useState(false);
+  const [playingId, setPlayingId] = useState<string | null>(null);
+
+  const handleListen = useCallback(
+    async (st: ConversationStarter, lang: FamilyMember["preferred_language"]) => {
+      setPlayingId(st.id);
+      try {
+        const tts = await api.tts({
+          text: st.prompt_member_language,
+          language: lang,
+        });
+        await playBase64AudioOrBrowser({
+          audioBase64: tts.audio_base64,
+          mimeType: tts.audio_mime_type,
+          text: st.prompt_member_language,
+          language: lang,
+          useBrowserFallback: tts.use_browser_speech_fallback,
+        });
+      } catch {
+        speakWithBrowser(st.prompt_member_language, lang);
+      } finally {
+        setPlayingId(null);
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     if (!user) return;
@@ -167,16 +192,17 @@ export default function AssistantPage() {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
+                    disabled={playingId === st.id}
                     onClick={() =>
-                      speakWithBrowser(
-                        st.prompt_member_language,
+                      handleListen(
+                        st,
                         activeMember?.preferred_language || "hi-IN"
                       )
                     }
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--cfm-border)] bg-white py-2 text-xs font-bold cursor-pointer"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--cfm-border)] bg-white py-2 text-xs font-bold cursor-pointer disabled:opacity-60"
                   >
-                    <Volume2 className="w-4 h-4" />
-                    Listen
+                    <Volume2 className={`w-4 h-4 ${playingId === st.id ? "animate-pulse" : ""}`} />
+                    {playingId === st.id ? "Playing..." : "Listen"}
                   </button>
                   {activeMember && (
                     <Link
