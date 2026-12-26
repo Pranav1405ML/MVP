@@ -416,7 +416,7 @@ export function VoiceCallWorkspace({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Call + Live Captions */}
         <section className="lg:col-span-7 space-y-4">
-          <div className="rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm">
+          <div className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-4">
                 <div className={callState === "connected" ? "animate-gentle-pulse" : ""}>
@@ -433,7 +433,7 @@ export function VoiceCallWorkspace({
                           : "bg-slate-400"
                       }`}
                     />
-                    <span className="text-xs font-bold uppercase text-[var(--cfm-navy-muted)]">
+                    <span className="text-xs font-bold text-[var(--cfm-navy-muted)]">
                       {callState === "connected" ? formattedTimer : callState}
                     </span>
                   </div>
@@ -449,9 +449,9 @@ export function VoiceCallWorkspace({
                 <button
                   type="button"
                   onClick={toggleMute}
-                  className={`inline-flex items-center gap-1.5 rounded-2xl font-bold border px-4 py-2.5 text-sm cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 rounded-[12px] font-bold border px-4 py-2.5 text-sm cursor-pointer ${
                     muted
-                      ? "bg-[#FDE8E2] text-[#9A2E1A] border-[#F3B8A8]"
+                      ? "bg-[var(--cfm-coral-soft)] text-[var(--cfm-coral-danger)] border-[var(--cfm-coral-border)]"
                       : "bg-white text-[var(--cfm-navy)] border-[var(--cfm-border)]"
                   }`}
                 >
@@ -462,7 +462,7 @@ export function VoiceCallWorkspace({
                 <button
                   type="button"
                   onClick={handleEndCall}
-                  className="inline-flex items-center gap-1.5 rounded-2xl bg-[#C93B22] hover:bg-[#A92D17] text-white font-bold px-5 py-2.5 text-sm cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-[12px] bg-[var(--cfm-coral-dark)] hover:bg-[var(--cfm-coral-danger-hover)] text-white font-bold px-5 py-2.5 text-sm cursor-pointer"
                 >
                   <PhoneOff className="w-4 h-4" />
                   End
@@ -472,13 +472,13 @@ export function VoiceCallWorkspace({
 
             <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4 border-t border-[var(--cfm-border)]">
               <div>
-                <label className="block text-[11px] font-bold uppercase text-[var(--cfm-navy-muted)] mb-1">
+                <label className="block text-[11px] font-bold text-[var(--cfm-navy-muted)] mb-1">
                   Your Language ({user?.name || "You"})
                 </label>
                 <select
                   value={callerLang}
                   onChange={(e) => setCallerLangOverride(e.target.value as LanguageCode)}
-                  className="w-full rounded-xl border border-[var(--cfm-border)] bg-white px-3 py-2 text-sm font-semibold"
+                  className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white px-3 py-2 text-sm font-semibold"
                 >
                   {LANGUAGES.map((l) => (
                     <option key={l.code} value={l.code}>
@@ -489,13 +489,13 @@ export function VoiceCallWorkspace({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase text-[#8F2815] mb-1">
+                <label className="block text-[11px] font-bold text-[var(--cfm-coral-ink)] mb-1">
                   {member.name}&apos;s Language
                 </label>
                 <select
                   value={calleeLang}
                   onChange={(e) => setCalleeLang(e.target.value as LanguageCode)}
-                  className="w-full rounded-xl border border-[#F3C6BA] bg-white px-3 py-2 text-sm font-semibold"
+                  className="w-full rounded-[10px] border border-[var(--cfm-coral-border-soft)] bg-white px-3 py-2 text-sm font-semibold"
                 >
                   {LANGUAGES.map((l) => (
                     <option key={l.code} value={l.code}>
@@ -508,7 +508,7 @@ export function VoiceCallWorkspace({
           </div>
 
           {/* Captions Box */}
-          <div className="rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm space-y-4">
+          <div className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-bold">Live Captions</h2>
               <span className="text-xs font-semibold text-[var(--cfm-navy-muted)]">
@@ -517,24 +517,24 @@ export function VoiceCallWorkspace({
             </div>
 
             {statusError && (
-              <div className="rounded-xl bg-[#FDE8E2] border border-[#F3B8A8] text-[#8F2815] px-3 py-2 text-xs font-semibold">
+              <div className="rounded-[10px] bg-[var(--cfm-coral-soft)] border border-[var(--cfm-coral-border)] text-[var(--cfm-coral-ink)] px-3 py-2 text-xs font-semibold">
                 {statusError}
               </div>
             )}
 
             <div className="space-y-3 max-h-[320px] overflow-y-auto pr-1">
               {captions.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-[var(--cfm-border)] bg-[var(--cfm-cream)] p-6 text-center text-sm text-[var(--cfm-navy-muted)]">
+                <div className="rounded-[12px] border border-dashed border-[var(--cfm-border)] bg-[var(--cfm-cream)] p-6 text-center text-sm text-[var(--cfm-navy-muted)]">
                   Hold or click <strong>Speak</strong> or type below to translate live.
                 </div>
               ) : (
                 captions.map((cap) => (
                   <div
                     key={cap.id}
-                    className="rounded-2xl p-4 border bg-[var(--cfm-cream)] border-[var(--cfm-border)]"
+                    className="rounded-[12px] p-4 border bg-[var(--cfm-cream)] border-[var(--cfm-border)]"
                   >
                     <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="text-xs font-bold uppercase text-[var(--cfm-navy-muted)]">
+                      <span className="text-xs font-bold text-[var(--cfm-navy-muted)]">
                         {cap.speakerName} • {getLanguageMeta(cap.sourceLanguage).shortTag} →{" "}
                         {getLanguageMeta(cap.targetLanguage).shortTag}
                       </span>
@@ -564,10 +564,10 @@ export function VoiceCallWorkspace({
               <button
                 type="button"
                 onClick={toggleMicRecording}
-                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-bold cursor-pointer ${
+                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-[12px] text-sm font-bold cursor-pointer ${
                   recording
-                    ? "bg-[#C93B22] text-white animate-pulse"
-                    : "bg-[var(--cfm-sage-soft)] text-[#1D5E4C] border border-[#B5DFD2]"
+                    ? "bg-[var(--cfm-coral-dark)] text-white animate-pulse"
+                    : "bg-[var(--cfm-sage-soft)] text-[var(--cfm-sage-ink)] border border-[var(--cfm-sage-border)]"
                 }`}
               >
                 <Mic className="w-4 h-4" />
@@ -579,13 +579,13 @@ export function VoiceCallWorkspace({
                 value={draftText}
                 onChange={(e) => setDraftText(e.target.value)}
                 placeholder={`Message in ${callerMeta.name}...`}
-                className="flex-1 min-w-[160px] rounded-2xl border border-[var(--cfm-border)] bg-white px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--cfm-coral)]"
+                className="flex-1 min-w-[160px] rounded-[12px] border border-[var(--cfm-border)] bg-white px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--cfm-coral)]"
               />
 
               <button
                 type="submit"
                 disabled={sendingTurn || !draftText.trim()}
-                className="inline-flex items-center gap-1.5 rounded-2xl bg-[var(--cfm-coral)] hover:bg-[#D84C33] text-white font-bold px-5 py-2.5 text-sm cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-[12px] bg-[var(--cfm-coral)] hover:bg-[var(--cfm-coral-hover)] text-white font-bold px-5 py-2.5 text-sm cursor-pointer disabled:opacity-50"
               >
                 <Send className="w-4 h-4" />
                 Send
@@ -596,13 +596,13 @@ export function VoiceCallWorkspace({
 
         {/* Right: AI Starters */}
         <aside className="lg:col-span-5">
-          <div className="rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm space-y-4">
+          <div className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm space-y-4">
             <div className="flex items-center gap-2 font-display text-lg font-bold">
               <Sparkles className="w-4 h-4 text-[var(--cfm-coral)]" />
               Conversation Prompts
             </div>
 
-            <div className="grid grid-cols-3 gap-1 bg-[var(--cfm-cream)] p-1 rounded-2xl border border-[var(--cfm-border)]">
+            <div className="grid grid-cols-3 gap-1 bg-[var(--cfm-cream)] p-1 rounded-[12px] border border-[var(--cfm-border)]">
               {[
                 { id: "starter", label: "Starters" },
                 { id: "silence_breaker", label: "Silence" },
@@ -616,7 +616,7 @@ export function VoiceCallWorkspace({
                       tab.id as "starter" | "silence_breaker" | "gentle_checkin"
                     )
                   }
-                  className={`py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+                  className={`py-1.5 rounded-[10px] text-xs font-bold cursor-pointer ${
                     assistantFocus === tab.id
                       ? "bg-white text-[var(--cfm-navy)] shadow-xs"
                       : "text-[var(--cfm-navy-muted)]"
@@ -636,10 +636,10 @@ export function VoiceCallWorkspace({
                 starters.map((st) => (
                   <div
                     key={st.id}
-                    className="rounded-2xl bg-[var(--cfm-cream)] border border-[var(--cfm-border)] p-3.5 space-y-2"
+                    className="rounded-[12px] bg-[var(--cfm-cream)] border border-[var(--cfm-border)] p-3.5 space-y-2"
                   >
                     <p className="font-semibold text-sm">{st.prompt_caller_language}</p>
-                    <p className="text-xs text-[#8F2815]">{st.prompt_member_language}</p>
+                    <p className="text-xs text-[var(--cfm-coral-ink)]">{st.prompt_member_language}</p>
                     <div className="flex items-center justify-between pt-1">
                       <button
                         type="button"
@@ -654,7 +654,7 @@ export function VoiceCallWorkspace({
                       <button
                         type="button"
                         onClick={() => sendVoiceTurn(st.prompt_caller_language)}
-                        className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-[var(--cfm-navy)] text-white text-xs font-bold cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1 rounded-[10px] bg-[var(--cfm-navy)] text-white text-xs font-bold cursor-pointer"
                       >
                         <MessageSquareHeart className="w-3.5 h-3.5" />
                         Send
@@ -671,11 +671,11 @@ export function VoiceCallWorkspace({
       {/* Consent Memory Modal */}
       {showConsentModal && (
         <div
-          className="fixed inset-0 z-50 bg-[#162642]/50 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[var(--cfm-overlay-soft)] backdrop-blur-sm flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="max-w-md w-full rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-6 shadow-xl">
+          <div className="max-w-md w-full rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-6 shadow-xl">
             {memorySaved ? (
               <div className="text-center py-4 space-y-4">
                 <CheckCircle2 className="w-12 h-12 mx-auto text-[var(--cfm-sage)]" />
@@ -683,13 +683,13 @@ export function VoiceCallWorkspace({
                 <div className="flex justify-center gap-3">
                   <Link
                     href="/memories"
-                    className="px-5 py-2.5 rounded-xl bg-[var(--cfm-coral)] text-white text-sm font-bold"
+                    className="px-5 py-2.5 rounded-[10px] bg-[var(--cfm-coral)] text-white text-sm font-bold"
                   >
                     Memories
                   </Link>
                   <Link
                     href="/"
-                    className="px-5 py-2.5 rounded-xl border border-[var(--cfm-border)] bg-white text-sm font-semibold"
+                    className="px-5 py-2.5 rounded-[10px] border border-[var(--cfm-border)] bg-white text-sm font-semibold"
                   >
                     Dashboard
                   </Link>
@@ -703,12 +703,12 @@ export function VoiceCallWorkspace({
                 </div>
 
                 {consentError && (
-                  <div className="rounded-xl bg-[#FDE8E2] text-[#8F2815] px-3 py-2 text-xs font-semibold">
+                  <div className="rounded-[10px] bg-[var(--cfm-coral-soft)] text-[var(--cfm-coral-ink)] px-3 py-2 text-xs font-semibold">
                     {consentError}
                   </div>
                 )}
 
-                <div className="rounded-2xl bg-[var(--cfm-cream)] border border-[var(--cfm-border)] p-3.5 space-y-2">
+                <div className="rounded-[12px] bg-[var(--cfm-cream)] border border-[var(--cfm-border)] p-3.5 space-y-2">
                   <label className="flex items-center gap-2.5 text-sm font-semibold cursor-pointer">
                     <input
                       type="checkbox"
@@ -743,7 +743,7 @@ export function VoiceCallWorkspace({
                   value={memoryTitle}
                   onChange={(e) => setMemoryTitle(e.target.value)}
                   placeholder="Title"
-                  className="w-full rounded-xl border border-[var(--cfm-border)] bg-white px-3.5 py-2 text-sm"
+                  className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2 text-sm"
                 />
 
                 <textarea
@@ -751,13 +751,13 @@ export function VoiceCallWorkspace({
                   value={memoryNotes}
                   onChange={(e) => setMemoryNotes(e.target.value)}
                   placeholder="Notes"
-                  className="w-full rounded-xl border border-[var(--cfm-border)] bg-white px-3.5 py-2 text-sm"
+                  className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2 text-sm"
                 />
 
                 <select
                   value={memoryMood}
                   onChange={(e) => setMemoryMood(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--cfm-border)] bg-white px-3.5 py-2 text-sm"
+                  className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2 text-sm"
                 >
                   <option value="warm">Warm</option>
                   <option value="joyful">Joyful</option>
@@ -768,14 +768,14 @@ export function VoiceCallWorkspace({
                 <div className="flex items-center justify-between pt-2">
                   <Link
                     href="/"
-                    className="px-4 py-2 rounded-xl border border-[var(--cfm-border)] bg-white text-sm font-semibold"
+                    className="px-4 py-2 rounded-[10px] border border-[var(--cfm-border)] bg-white text-sm font-semibold"
                   >
                     Skip
                   </Link>
                   <button
                     type="submit"
                     disabled={savingMemory || !callerConsent || !calleeConsent}
-                    className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[var(--cfm-coral)] text-white text-sm font-bold cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-2 px-5 py-2 rounded-[10px] bg-[var(--cfm-coral)] text-white text-sm font-bold cursor-pointer disabled:opacity-50"
                   >
                     <Heart className="w-4 h-4" />
                     Save

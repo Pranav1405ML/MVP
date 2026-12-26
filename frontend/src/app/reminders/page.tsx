@@ -102,13 +102,13 @@ function RemindersInner() {
       {!senior && members.length > 0 && (
         <form
           onSubmit={handleCreate}
-          className="rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm space-y-4"
+          className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm space-y-4"
         >
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <select
               value={memberId}
               onChange={(e) => setMemberId(e.target.value)}
-              className="rounded-xl border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
+              className="rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
             >
               {members.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -123,20 +123,20 @@ function RemindersInner() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Reminder title *"
-              className="rounded-xl border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
+              className="rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
             />
 
             <input
               type="datetime-local"
               value={scheduledDateTime}
               onChange={(e) => setScheduledDateTime(e.target.value)}
-              className="rounded-xl border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
+              className="rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
             />
 
             <select
               value={cadence}
               onChange={(e) => setCadence(e.target.value as ReminderCadence)}
-              className="rounded-xl border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
+              className="rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
             >
               <option value="once">One-time</option>
               <option value="daily">Daily</option>
@@ -153,12 +153,12 @@ function RemindersInner() {
               value={friendlyMessage}
               onChange={(e) => setFriendlyMessage(e.target.value)}
               placeholder="Optional note"
-              className="flex-1 rounded-xl border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
+              className="flex-1 rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
             />
             <button
               type="submit"
               disabled={saving}
-              className="px-6 py-2.5 rounded-xl bg-[var(--cfm-coral)] text-white text-sm font-bold cursor-pointer disabled:opacity-50"
+              className="px-6 py-2.5 rounded-[10px] bg-[var(--cfm-coral)] text-white text-sm font-bold cursor-pointer disabled:opacity-50"
             >
               {saving ? "Saving..." : "Add Reminder"}
             </button>
@@ -167,19 +167,19 @@ function RemindersInner() {
       )}
 
       {loading ? (
-        <div className="h-36 rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] animate-pulse" />
+        <div className="h-36 rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] animate-pulse" />
       ) : members.length === 0 ? (
-        <div className="rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-8 text-center space-y-3">
+        <div className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-8 text-center space-y-3">
           <p className="font-semibold">Add a family member first to schedule reminders.</p>
           <Link
             href="/family/new"
-            className="inline-block px-5 py-2.5 rounded-xl bg-[var(--cfm-coral)] text-white text-sm font-bold"
+            className="inline-block px-5 py-2.5 rounded-[10px] bg-[var(--cfm-coral)] text-white text-sm font-bold"
           >
             Add Family Member
           </Link>
         </div>
       ) : reminders.length === 0 ? (
-        <div className="rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-8 text-center text-sm text-[var(--cfm-navy-muted)]">
+        <div className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-8 text-center text-sm text-[var(--cfm-navy-muted)]">
           No reminders scheduled yet.
         </div>
       ) : (
@@ -187,7 +187,7 @@ function RemindersInner() {
           {reminders.map((rem) => (
             <article
               key={rem.id}
-              className={`rounded-3xl bg-[var(--cfm-paper)] border p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${
+              className={`rounded-[14px] bg-[var(--cfm-paper)] border p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${
                 rem.status === "dismissed"
                   ? "opacity-60 border-[var(--cfm-border)]"
                   : "border-[var(--cfm-border)]"
@@ -195,7 +195,7 @@ function RemindersInner() {
             >
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--cfm-navy-muted)]">
-                  <span className="px-2 py-0.5 rounded-full bg-[var(--cfm-marigold-soft)] text-[#7C4706] uppercase font-bold">
+                  <span className="px-2 py-0.5 rounded-full bg-[var(--cfm-marigold-soft)] text-[var(--cfm-marigold-ink)] font-bold">
                     {rem.status}
                   </span>
                   <span>{rem.cadence.replace(/_/g, " ")}</span>
@@ -205,7 +205,7 @@ function RemindersInner() {
                   </span>
                 </div>
                 <h2 className="font-display text-lg font-bold">
-                  {rem.title} — {rem.member_name}
+                  {rem.title} ({rem.member_name})
                 </h2>
                 {rem.friendly_message && (
                   <p className="text-sm text-[var(--cfm-navy-muted)]">{rem.friendly_message}</p>
@@ -215,7 +215,7 @@ function RemindersInner() {
               <div className="flex flex-wrap items-center gap-2">
                 <Link
                   href={`/call/${rem.member_id}`}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--cfm-coral)] text-white font-bold px-4 py-2 text-xs"
+                  className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--cfm-coral)] text-white font-bold px-4 py-2 text-xs"
                 >
                   <PhoneCall className="w-3.5 h-3.5" />
                   Call
@@ -223,7 +223,7 @@ function RemindersInner() {
                 <button
                   type="button"
                   onClick={() => handleComplete(rem.id)}
-                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[var(--cfm-sage-soft)] text-[#1D5E4C] text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-[10px] bg-[var(--cfm-sage-soft)] text-[var(--cfm-sage-ink)] text-xs font-bold cursor-pointer"
                 >
                   <CheckCircle className="w-3.5 h-3.5" />
                   Done
@@ -231,7 +231,7 @@ function RemindersInner() {
                 <button
                   type="button"
                   onClick={() => handleReschedule(rem.id, 2)}
-                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-[var(--cfm-border)] bg-white text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-[10px] border border-[var(--cfm-border)] bg-white text-xs font-bold cursor-pointer"
                 >
                   <CalendarClock className="w-3.5 h-3.5" />
                   +2d
@@ -240,7 +240,7 @@ function RemindersInner() {
                   <button
                     type="button"
                     onClick={() => handleDismiss(rem.id)}
-                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-[var(--cfm-border)] bg-white text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-[10px] border border-[var(--cfm-border)] bg-white text-xs font-semibold cursor-pointer"
                   >
                     <XCircle className="w-3.5 h-3.5" />
                     Dismiss
@@ -250,7 +250,7 @@ function RemindersInner() {
                   <button
                     type="button"
                     onClick={() => handleDelete(rem.id)}
-                    className="p-2 rounded-xl text-[#9A2E1A] hover:bg-[#FDE8E2] cursor-pointer"
+                    className="p-2 rounded-[10px] text-[var(--cfm-coral-danger)] hover:bg-[var(--cfm-coral-soft)] cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -268,7 +268,7 @@ export default function RemindersPage() {
   return (
     <Suspense
       fallback={
-        <div className="h-48 rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] animate-pulse" />
+        <div className="h-48 rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] animate-pulse" />
       }
     >
       <RemindersInner />

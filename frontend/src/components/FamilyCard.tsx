@@ -20,10 +20,10 @@ export function FamilyCard({
 
   return (
     <article
-      className={`rounded-3xl bg-[var(--cfm-paper)] border transition-all flex flex-col justify-between ${
+      className={`rounded-[14px] bg-[var(--cfm-paper)] border transition-colors flex flex-col justify-between ${
         seniorMode
-          ? "p-6 border-2 border-[var(--cfm-navy)] shadow-md"
-          : "p-5 border-[var(--cfm-border)] shadow-sm hover:shadow-md"
+          ? "p-6 border-2 border-[var(--cfm-navy)] shadow-[var(--shadow-card)]"
+          : "p-5 border-[var(--cfm-border)] shadow-[var(--shadow-card)]"
       }`}
     >
       <div>
@@ -55,7 +55,7 @@ export function FamilyCard({
           </div>
 
           <span
-            className={`shrink-0 rounded-full font-bold bg-[var(--cfm-marigold-soft)] text-[#7C4706] border border-[#F3D49B] ${
+            className={`shrink-0 rounded-full font-mono-label font-medium bg-[var(--color-accent-soft)] text-[var(--color-accent-deep)] ${
               seniorMode ? "px-3.5 py-1 text-base" : "px-2.5 py-0.5 text-xs"
             }`}
           >
@@ -65,7 +65,7 @@ export function FamilyCard({
 
         <div className="mt-4 flex items-center justify-between text-xs text-[var(--cfm-navy-muted)]">
           <span>Last call</span>
-          <span className="font-semibold text-[var(--cfm-coral)]">{lastSpoken}</span>
+          <span className="font-mono-label font-medium text-[var(--color-ink)]">{lastSpoken}</span>
         </div>
 
         {!seniorMode && member.interests.length > 0 && (
@@ -85,7 +85,7 @@ export function FamilyCard({
       <div className="mt-5 flex flex-col gap-2">
         <Link
           href={`/call/${member.id}`}
-          className={`w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[var(--cfm-coral)] hover:bg-[#D84C33] text-white font-bold shadow-xs transition-colors ${
+          className={`w-full inline-flex items-center justify-center gap-2 rounded-[10px] bg-[var(--color-accent)] hover:bg-[var(--color-accent-deep)] text-[var(--color-accent-ink)] font-semibold shadow-[0_0_0_1px_var(--color-accent-deep),0_3px_0_var(--color-accent-deep)] transition-colors ${
             seniorMode ? "py-4 px-6 text-xl" : "py-2.5 px-4 text-sm"
           }`}
         >
@@ -99,7 +99,7 @@ export function FamilyCard({
             onClick={() =>
               speakWithBrowser(`${member.name}, ${member.relationship}`, "en-IN")
             }
-            className="w-full inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-[var(--cfm-navy)] bg-white text-[var(--cfm-navy)] font-bold py-3 px-4 text-base cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-[12px] border-2 border-[var(--cfm-navy)] bg-white text-[var(--cfm-navy)] font-bold py-3 px-4 text-base cursor-pointer"
           >
             <Volume2 className="w-5 h-5" />
             Read Aloud
@@ -108,14 +108,14 @@ export function FamilyCard({
           <div className="grid grid-cols-2 gap-2">
             <Link
               href={`/family/${member.id}/edit`}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--cfm-border)] bg-white hover:bg-[var(--cfm-sand)] text-[var(--cfm-navy)] text-xs font-semibold py-2 px-3"
+              className="inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-[var(--cfm-border)] bg-white hover:bg-[var(--cfm-sand)] text-[var(--cfm-navy)] text-xs font-semibold py-2 px-3"
             >
               <Edit3 className="w-3.5 h-3.5" />
               Edit
             </Link>
             <Link
               href={`/reminders?member=${member.id}`}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--cfm-border)] bg-white hover:bg-[var(--cfm-sand)] text-[var(--cfm-navy)] text-xs font-semibold py-2 px-3"
+              className="inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-[var(--cfm-border)] bg-white hover:bg-[var(--cfm-sand)] text-[var(--cfm-navy)] text-xs font-semibold py-2 px-3"
             >
               <CalendarPlus className="w-3.5 h-3.5" />
               Remind

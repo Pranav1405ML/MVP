@@ -11,7 +11,7 @@ export default function WelcomePage() {
 
   return (
     <div className="max-w-4xl mx-auto py-6">
-      <section className="rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-6 sm:p-10 shadow-sm grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+      <section className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-6 sm:p-10 shadow-sm grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
         <div className="space-y-5">
           <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-[var(--cfm-coral-soft)] text-[var(--cfm-coral)]">
             <HeartHandshake className="w-4 h-4" />
@@ -26,7 +26,7 @@ export default function WelcomePage() {
 
           <Link
             href={user ? "/" : "/login"}
-            className="inline-flex items-center gap-2 rounded-2xl bg-[var(--cfm-coral)] hover:bg-[#D84C33] text-white font-bold px-6 py-3 text-sm sm:text-base"
+            className="inline-flex items-center gap-2 rounded-[12px] bg-[var(--cfm-coral)] hover:bg-[var(--cfm-coral-hover)] text-white font-bold px-6 py-3 text-sm sm:text-base"
           >
             {user ? "Open Dashboard" : "Sign In or Create Account"}
             <ArrowRight className="w-4 h-4" />

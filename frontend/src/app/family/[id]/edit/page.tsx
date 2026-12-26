@@ -24,11 +24,11 @@ export default function EditFamilyMemberPage() {
 
   if (error) {
     return (
-      <div className="max-w-lg mx-auto rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-8 text-center space-y-4">
+      <div className="max-w-lg mx-auto rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-8 text-center space-y-4">
         <p className="font-bold text-lg">{error}</p>
         <Link
           href="/"
-          className="inline-block px-5 py-2.5 rounded-xl bg-[var(--cfm-coral)] text-white font-bold text-sm"
+          className="inline-block px-5 py-2.5 rounded-[10px] bg-[var(--cfm-coral)] text-white font-bold text-sm"
         >
           Back to Dashboard
         </Link>
@@ -38,7 +38,7 @@ export default function EditFamilyMemberPage() {
 
   if (!member) {
     return (
-      <div className="max-w-2xl mx-auto h-96 rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] animate-pulse" />
+      <div className="max-w-2xl mx-auto h-96 rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] animate-pulse" />
     );
   }
 

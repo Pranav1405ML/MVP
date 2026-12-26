@@ -9,6 +9,7 @@ import {
   LanguageCode,
   LoginInput,
   MemoryEntry,
+  MemoryMediaItem,
   RegisterInput,
   Reminder,
   ReminderCadence,
@@ -36,6 +37,12 @@ export function getWsBase(): string {
     return `${proto}://${window.location.hostname}:8000`;
   }
   return "ws://localhost:8000";
+}
+
+export function resolveMediaUrl(url: string): string {
+  if (!url) return "";
+  if (/^https?:\/\//i.test(url)) return url;
+  return `${getApiBase()}${url}`;
 }
 
 export const WS_BASE = getWsBase();
@@ -171,12 +178,21 @@ export const api = {
         ? `/api/memories?member_id=${encodeURIComponent(memberId)}`
         : "/api/memories"
     ),
+  uploadMemoryMedia: (files: File[]) => {
+    const form = new FormData();
+    files.forEach((f) => form.append("files", f, f.name));
+    return apiFetch<MemoryMediaItem[]>("/api/memories/media", {
+      method: "POST",
+      body: form,
+    });
+  },
   createMemory: (payload: {
     member_id: string;
     title: string;
     notes: string;
     mood: string;
     tags: string[];
+    media?: MemoryMediaItem[];
     caller_consent: boolean;
     callee_consent: boolean;
     generate_ai_summary: boolean;

@@ -61,7 +61,7 @@ export default function DashboardPage() {
 
         <Link
           href="/family/new"
-          className={`inline-flex items-center gap-2 rounded-2xl bg-[var(--cfm-coral)] hover:bg-[#D84C33] text-white font-bold shadow-xs ${
+          className={`inline-flex items-center gap-2 rounded-[12px] bg-[var(--cfm-coral)] hover:bg-[var(--cfm-coral-hover)] text-white font-bold shadow-xs ${
             senior ? "px-6 py-4 text-lg" : "px-4 py-2.5 text-sm"
           }`}
         >
@@ -72,12 +72,12 @@ export default function DashboardPage() {
 
       {/* Compact Reminder Bar */}
       {topReminder && (
-        <section className="rounded-2xl bg-[#FEF2DC] border border-[#F3D19B] px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+        <section className="rounded-[12px] bg-[var(--cfm-marigold-soft)] border border-[var(--cfm-marigold-border-soft)] px-5 py-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Bell className="w-5 h-5 text-[var(--cfm-coral)] shrink-0" />
             <div>
               <div className="font-bold text-sm sm:text-base">{topReminder.friendly_message}</div>
-              <div className="inline-flex items-center gap-1 text-xs text-[#7C4706]">
+              <div className="inline-flex items-center gap-1 text-xs text-[var(--cfm-marigold-ink)]">
                 <Clock className="w-3 h-3" />
                 {formatFriendlyDate(topReminder.scheduled_for)}
               </div>
@@ -87,7 +87,7 @@ export default function DashboardPage() {
           <div className="flex items-center gap-2">
             <Link
               href={`/call/${topReminder.member_id}`}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--cfm-coral)] text-white font-bold px-3.5 py-2 text-xs"
+              className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--cfm-coral)] text-white font-bold px-3.5 py-2 text-xs"
             >
               <PhoneCall className="w-3.5 h-3.5" />
               Call
@@ -95,7 +95,7 @@ export default function DashboardPage() {
             <button
               type="button"
               onClick={() => handleDismissReminder(topReminder.id)}
-              className="px-3 py-2 rounded-xl bg-white/80 text-xs font-semibold cursor-pointer"
+              className="px-3 py-2 rounded-[10px] bg-white/80 text-xs font-semibold cursor-pointer"
             >
               Dismiss
             </button>
@@ -109,23 +109,23 @@ export default function DashboardPage() {
           {[1, 2, 3].map((n) => (
             <div
               key={n}
-              className="h-56 rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] animate-pulse"
+              className="h-56 rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] animate-pulse"
             />
           ))}
         </div>
       ) : error ? (
-        <div className="rounded-2xl bg-[#FDE8E2] border border-[#F3B8A8] p-4 text-sm text-[#8F2815]">
+        <div className="rounded-[12px] bg-[var(--cfm-coral-soft)] border border-[var(--cfm-coral-border)] p-4 text-sm text-[var(--cfm-coral-ink)]">
           {error}
         </div>
       ) : members.length === 0 ? (
-        <div className="rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-10 text-center space-y-4">
+        <div className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-10 text-center space-y-4">
           <h2 className="font-display text-2xl font-bold">No family members yet</h2>
           <p className="text-sm text-[var(--cfm-navy-muted)]">
             Add your first family member to start calling across languages.
           </p>
           <Link
             href="/family/new"
-            className="inline-flex items-center gap-2 rounded-2xl bg-[var(--cfm-coral)] text-white font-bold px-5 py-3 text-sm"
+            className="inline-flex items-center gap-2 rounded-[12px] bg-[var(--cfm-coral)] text-white font-bold px-5 py-3 text-sm"
           >
             <UserPlus className="w-4 h-4" />
             Add Family Member

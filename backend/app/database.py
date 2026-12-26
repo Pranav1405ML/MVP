@@ -110,6 +110,7 @@ def init_db(db_path: str | None = None) -> None:
                 summary_mode TEXT NOT NULL DEFAULT 'none',
                 mood TEXT NOT NULL DEFAULT 'warm',
                 tags_json TEXT NOT NULL DEFAULT '[]',
+                media_json TEXT NOT NULL DEFAULT '[]',
                 caller_consent INTEGER NOT NULL DEFAULT 0,
                 callee_consent INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL,
@@ -160,6 +161,15 @@ def init_db(db_path: str | None = None) -> None:
         if "email" not in cols:
             conn.execute(
                 "ALTER TABLE family_members ADD COLUMN email TEXT NOT NULL DEFAULT ''"
+            )
+
+        mem_cols = [
+            r["name"]
+            for r in conn.execute("PRAGMA table_info(memories)").fetchall()
+        ]
+        if "media_json" not in mem_cols:
+            conn.execute(
+                "ALTER TABLE memories ADD COLUMN media_json TEXT NOT NULL DEFAULT '[]'"
             )
 
 

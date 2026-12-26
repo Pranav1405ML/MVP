@@ -142,12 +142,22 @@ class Reminder(ReminderBase):
     updated_at: str
 
 
+class MemoryMediaItem(BaseModel):
+    id: str
+    filename: str
+    url: str
+    content_type: str
+    media_type: Literal["image", "video", "audio"]
+    size_bytes: int = Field(ge=0)
+
+
 class MemoryEntryCreate(BaseModel):
     member_id: str
     title: str = Field(..., min_length=1, max_length=140)
     notes: str = Field(..., min_length=1, max_length=2000)
     mood: str = Field(default="warm", max_length=40)
     tags: List[str] = Field(default_factory=list)
+    media: List[MemoryMediaItem] = Field(default_factory=list)
     caller_consent: bool = False
     callee_consent: bool = False
     generate_ai_summary: bool = False
@@ -166,6 +176,7 @@ class MemoryEntry(BaseModel):
     summary_mode: Literal["none", "live", "demo"] = "none"
     mood: str
     tags: List[str]
+    media: List[MemoryMediaItem] = Field(default_factory=list)
     caller_consent: bool
     callee_consent: bool
     created_at: str

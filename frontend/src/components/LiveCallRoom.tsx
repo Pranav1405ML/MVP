@@ -283,11 +283,11 @@ export function LiveCallRoom({ callId }: { callId: string }) {
 
   if (loadError) {
     return (
-      <div className="max-w-md mx-auto rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-8 text-center space-y-4">
+      <div className="max-w-md mx-auto rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-8 text-center space-y-4">
         <p className="font-bold">{loadError}</p>
         <Link
           href="/"
-          className="inline-block px-5 py-2.5 rounded-xl bg-[var(--cfm-coral)] text-white text-sm font-bold"
+          className="inline-block px-5 py-2.5 rounded-[10px] bg-[var(--cfm-coral)] text-white text-sm font-bold"
         >
           Back
         </Link>
@@ -297,7 +297,7 @@ export function LiveCallRoom({ callId }: { callId: string }) {
 
   if (!session) {
     return (
-      <div className="h-80 rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] animate-pulse" />
+      <div className="h-80 rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] animate-pulse" />
     );
   }
 
@@ -320,7 +320,7 @@ export function LiveCallRoom({ callId }: { callId: string }) {
 
       {/* Ringing / Declined / Ended States */}
       {session.status === "ringing" && (
-        <div className="max-w-md mx-auto rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-8 text-center space-y-5 shadow-sm">
+        <div className="max-w-md mx-auto rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-8 text-center space-y-5 shadow-sm">
           <div className="w-16 h-16 mx-auto rounded-full bg-[var(--cfm-coral-soft)] text-[var(--cfm-coral)] flex items-center justify-center animate-gentle-pulse">
             <Mic className="w-8 h-8" />
           </div>
@@ -340,7 +340,7 @@ export function LiveCallRoom({ callId }: { callId: string }) {
           <button
             type="button"
             onClick={handleEndCall}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#C93B22] text-white text-sm font-bold cursor-pointer"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-[12px] bg-[var(--cfm-coral-dark)] text-white text-sm font-bold cursor-pointer"
           >
             <PhoneOff className="w-4 h-4" />
             Cancel Call
@@ -349,11 +349,11 @@ export function LiveCallRoom({ callId }: { callId: string }) {
       )}
 
       {session.status === "declined" && (
-        <div className="max-w-md mx-auto rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-8 text-center space-y-4 shadow-sm">
+        <div className="max-w-md mx-auto rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-8 text-center space-y-4 shadow-sm">
           <h1 className="font-display text-2xl font-bold">{partnerName} declined</h1>
           <Link
             href="/"
-            className="inline-block px-5 py-2.5 rounded-xl bg-[var(--cfm-coral)] text-white text-sm font-bold"
+            className="inline-block px-5 py-2.5 rounded-[10px] bg-[var(--cfm-coral)] text-white text-sm font-bold"
           >
             Back to Dashboard
           </Link>
@@ -361,11 +361,11 @@ export function LiveCallRoom({ callId }: { callId: string }) {
       )}
 
       {session.status === "ended" && !showConsentModal && (
-        <div className="max-w-md mx-auto rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-8 text-center space-y-4 shadow-sm">
+        <div className="max-w-md mx-auto rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-8 text-center space-y-4 shadow-sm">
           <h1 className="font-display text-2xl font-bold">Call Ended</h1>
           <Link
             href="/"
-            className="inline-block px-5 py-2.5 rounded-xl bg-[var(--cfm-coral)] text-white text-sm font-bold"
+            className="inline-block px-5 py-2.5 rounded-[10px] bg-[var(--cfm-coral)] text-white text-sm font-bold"
           >
             Back to Dashboard
           </Link>
@@ -376,12 +376,12 @@ export function LiveCallRoom({ callId }: { callId: string }) {
       {session.status === "accepted" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <section className="lg:col-span-7 space-y-4">
-            <div className="rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm space-y-4">
+            <div className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="inline-block w-2.5 h-2.5 rounded-full bg-[var(--cfm-sage)]" />
-                    <span className="text-xs font-bold uppercase text-[var(--cfm-sage)]">
+                    <span className="text-xs font-bold text-[var(--cfm-sage)]">
                       Connected • {formattedTimer}
                     </span>
                   </div>
@@ -394,7 +394,7 @@ export function LiveCallRoom({ callId }: { callId: string }) {
                 <button
                   type="button"
                   onClick={handleEndCall}
-                  className="inline-flex items-center gap-1.5 rounded-2xl bg-[#C93B22] hover:bg-[#A92D17] text-white font-bold px-5 py-2.5 text-sm cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-[12px] bg-[var(--cfm-coral-dark)] hover:bg-[var(--cfm-coral-danger-hover)] text-white font-bold px-5 py-2.5 text-sm cursor-pointer"
                 >
                   <PhoneOff className="w-4 h-4" />
                   End Call
@@ -402,13 +402,13 @@ export function LiveCallRoom({ callId }: { callId: string }) {
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase text-[var(--cfm-navy-muted)] mb-1">
+                <label className="block text-[11px] font-bold text-[var(--cfm-navy-muted)] mb-1">
                   Your Language ({user?.name})
                 </label>
                 <select
                   value={myLang}
                   onChange={(e) => handleLanguageChange(e.target.value as LanguageCode)}
-                  className="w-full rounded-xl border border-[var(--cfm-border)] bg-white px-3 py-2 text-sm font-semibold"
+                  className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white px-3 py-2 text-sm font-semibold"
                 >
                   {LANGUAGES.map((l) => (
                     <option key={l.code} value={l.code}>
@@ -420,7 +420,7 @@ export function LiveCallRoom({ callId }: { callId: string }) {
             </div>
 
             {/* Live Directional Captions */}
-            <div className="rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm space-y-4">
+            <div className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="font-display text-lg font-bold">Live Captions</h2>
                 <span className="text-xs font-semibold text-[var(--cfm-navy-muted)]">
@@ -429,14 +429,14 @@ export function LiveCallRoom({ callId }: { callId: string }) {
               </div>
 
               {actionError && (
-                <div className="rounded-xl bg-[#FDE8E2] text-[#8F2815] px-3 py-2 text-xs font-semibold">
+                <div className="rounded-[10px] bg-[var(--cfm-coral-soft)] text-[var(--cfm-coral-ink)] px-3 py-2 text-xs font-semibold">
                   {actionError}
                 </div>
               )}
 
               <div className="space-y-3 max-h-[320px] overflow-y-auto pr-1">
                 {turns.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-[var(--cfm-border)] bg-[var(--cfm-cream)] p-6 text-center text-sm text-[var(--cfm-navy-muted)]">
+                  <div className="rounded-[12px] border border-dashed border-[var(--cfm-border)] bg-[var(--cfm-cream)] p-6 text-center text-sm text-[var(--cfm-navy-muted)]">
                     Tap <strong>Speak</strong> or type below. {partnerName} will hear your words in{" "}
                     {getLanguageMeta(partnerLang).name}.
                   </div>
@@ -446,14 +446,14 @@ export function LiveCallRoom({ callId }: { callId: string }) {
                     return (
                       <div
                         key={t.seq}
-                        className={`rounded-2xl p-4 border ${
+                        className={`rounded-[12px] p-4 border ${
                           isMine
-                            ? "bg-[#F3F6FB] border-[#D7E1F0]"
-                            : "bg-[#FEF6F3] border-[#F5D3CA]"
+                            ? "bg-[var(--cfm-navy-wash)] border-[var(--cfm-navy-border)]"
+                            : "bg-[var(--cfm-coral-wash)] border-[var(--cfm-coral-tint)]"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2 mb-1">
-                          <span className="text-xs font-bold uppercase text-[var(--cfm-navy-muted)]">
+                          <span className="text-xs font-bold text-[var(--cfm-navy-muted)]">
                             {isMine ? "You" : t.sender_name}
                           </span>
                           {!isMine && (
@@ -501,10 +501,10 @@ export function LiveCallRoom({ callId }: { callId: string }) {
                 <button
                   type="button"
                   onClick={toggleMic}
-                  className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-bold cursor-pointer ${
+                  className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-[12px] text-sm font-bold cursor-pointer ${
                     recording
-                      ? "bg-[#C93B22] text-white animate-pulse"
-                      : "bg-[var(--cfm-sage-soft)] text-[#1D5E4C] border border-[#B5DFD2]"
+                      ? "bg-[var(--cfm-coral-dark)] text-white animate-pulse"
+                      : "bg-[var(--cfm-sage-soft)] text-[var(--cfm-sage-ink)] border border-[var(--cfm-sage-border)]"
                   }`}
                 >
                   <Mic className="w-4 h-4" />
@@ -516,13 +516,13 @@ export function LiveCallRoom({ callId }: { callId: string }) {
                   value={draftText}
                   onChange={(e) => setDraftText(e.target.value)}
                   placeholder={`Say something in ${getLanguageMeta(myLang).name}...`}
-                  className="flex-1 min-w-[160px] rounded-2xl border border-[var(--cfm-border)] bg-white px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--cfm-coral)]"
+                  className="flex-1 min-w-[160px] rounded-[12px] border border-[var(--cfm-border)] bg-white px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--cfm-coral)]"
                 />
 
                 <button
                   type="submit"
                   disabled={sending || !draftText.trim()}
-                  className="inline-flex items-center gap-1.5 rounded-2xl bg-[var(--cfm-coral)] hover:bg-[#D84C33] text-white font-bold px-5 py-2.5 text-sm cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-[12px] bg-[var(--cfm-coral)] hover:bg-[var(--cfm-coral-hover)] text-white font-bold px-5 py-2.5 text-sm cursor-pointer disabled:opacity-50"
                 >
                   <Send className="w-4 h-4" />
                   Send
@@ -534,13 +534,13 @@ export function LiveCallRoom({ callId }: { callId: string }) {
           {/* AI Prompts for Caller */}
           {isCaller && (
             <aside className="lg:col-span-5">
-              <div className="rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm space-y-4">
+              <div className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm space-y-4">
                 <div className="flex items-center gap-2 font-display text-lg font-bold">
                   <Sparkles className="w-4 h-4 text-[var(--cfm-coral)]" />
                   Conversation Prompts
                 </div>
 
-                <div className="grid grid-cols-3 gap-1 bg-[var(--cfm-cream)] p-1 rounded-2xl border border-[var(--cfm-border)]">
+                <div className="grid grid-cols-3 gap-1 bg-[var(--cfm-cream)] p-1 rounded-[12px] border border-[var(--cfm-border)]">
                   {[
                     { id: "starter", label: "Starters" },
                     { id: "silence_breaker", label: "Silence" },
@@ -554,7 +554,7 @@ export function LiveCallRoom({ callId }: { callId: string }) {
                           tab.id as "starter" | "silence_breaker" | "gentle_checkin"
                         )
                       }
-                      className={`py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+                      className={`py-1.5 rounded-[10px] text-xs font-bold cursor-pointer ${
                         assistantFocus === tab.id
                           ? "bg-white text-[var(--cfm-navy)] shadow-xs"
                           : "text-[var(--cfm-navy-muted)]"
@@ -569,10 +569,10 @@ export function LiveCallRoom({ callId }: { callId: string }) {
                   {starters.map((st) => (
                     <div
                       key={st.id}
-                      className="rounded-2xl bg-[var(--cfm-cream)] border border-[var(--cfm-border)] p-3.5 space-y-2"
+                      className="rounded-[12px] bg-[var(--cfm-cream)] border border-[var(--cfm-border)] p-3.5 space-y-2"
                     >
                       <p className="font-semibold text-sm">{st.prompt_caller_language}</p>
-                      <p className="text-xs text-[#8F2815]">{st.prompt_member_language}</p>
+                      <p className="text-xs text-[var(--cfm-coral-ink)]">{st.prompt_member_language}</p>
                       <div className="flex items-center justify-between pt-1">
                         <button
                           type="button"
@@ -587,7 +587,7 @@ export function LiveCallRoom({ callId }: { callId: string }) {
                         <button
                           type="button"
                           onClick={() => sendMessage(st.prompt_caller_language)}
-                          className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-[var(--cfm-navy)] text-white text-xs font-bold cursor-pointer"
+                          className="inline-flex items-center gap-1 px-3 py-1 rounded-[10px] bg-[var(--cfm-navy)] text-white text-xs font-bold cursor-pointer"
                         >
                           <MessageSquareHeart className="w-3.5 h-3.5" />
                           Send
@@ -605,11 +605,11 @@ export function LiveCallRoom({ callId }: { callId: string }) {
       {/* Post-Call Consent Memory Modal */}
       {showConsentModal && (
         <div
-          className="fixed inset-0 z-50 bg-[#162642]/50 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[var(--cfm-overlay-soft)] backdrop-blur-sm flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="max-w-md w-full rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-6 shadow-xl">
+          <div className="max-w-md w-full rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-6 shadow-xl">
             {memorySaved ? (
               <div className="text-center py-4 space-y-4">
                 <CheckCircle2 className="w-12 h-12 mx-auto text-[var(--cfm-sage)]" />
@@ -617,13 +617,13 @@ export function LiveCallRoom({ callId }: { callId: string }) {
                 <div className="flex justify-center gap-3">
                   <Link
                     href="/memories"
-                    className="px-5 py-2.5 rounded-xl bg-[var(--cfm-coral)] text-white text-sm font-bold"
+                    className="px-5 py-2.5 rounded-[10px] bg-[var(--cfm-coral)] text-white text-sm font-bold"
                   >
                     Memories
                   </Link>
                   <Link
                     href="/"
-                    className="px-5 py-2.5 rounded-xl border border-[var(--cfm-border)] bg-white text-sm font-semibold"
+                    className="px-5 py-2.5 rounded-[10px] border border-[var(--cfm-border)] bg-white text-sm font-semibold"
                   >
                     Dashboard
                   </Link>
@@ -637,12 +637,12 @@ export function LiveCallRoom({ callId }: { callId: string }) {
                 </div>
 
                 {consentError && (
-                  <div className="rounded-xl bg-[#FDE8E2] text-[#8F2815] px-3 py-2 text-xs font-semibold">
+                  <div className="rounded-[10px] bg-[var(--cfm-coral-soft)] text-[var(--cfm-coral-ink)] px-3 py-2 text-xs font-semibold">
                     {consentError}
                   </div>
                 )}
 
-                <div className="rounded-2xl bg-[var(--cfm-cream)] border border-[var(--cfm-border)] p-3.5 space-y-2">
+                <div className="rounded-[12px] bg-[var(--cfm-cream)] border border-[var(--cfm-border)] p-3.5 space-y-2">
                   <label className="flex items-center gap-2.5 text-sm font-semibold cursor-pointer">
                     <input
                       type="checkbox"
@@ -677,7 +677,7 @@ export function LiveCallRoom({ callId }: { callId: string }) {
                   value={memoryTitle}
                   onChange={(e) => setMemoryTitle(e.target.value)}
                   placeholder="Title"
-                  className="w-full rounded-xl border border-[var(--cfm-border)] bg-white px-3.5 py-2 text-sm"
+                  className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2 text-sm"
                 />
 
                 <textarea
@@ -685,13 +685,13 @@ export function LiveCallRoom({ callId }: { callId: string }) {
                   value={memoryNotes}
                   onChange={(e) => setMemoryNotes(e.target.value)}
                   placeholder="Notes"
-                  className="w-full rounded-xl border border-[var(--cfm-border)] bg-white px-3.5 py-2 text-sm"
+                  className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2 text-sm"
                 />
 
                 <select
                   value={memoryMood}
                   onChange={(e) => setMemoryMood(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--cfm-border)] bg-white px-3.5 py-2 text-sm"
+                  className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2 text-sm"
                 >
                   <option value="warm">Warm</option>
                   <option value="joyful">Joyful</option>
@@ -702,14 +702,14 @@ export function LiveCallRoom({ callId }: { callId: string }) {
                 <div className="flex items-center justify-between pt-2">
                   <Link
                     href="/"
-                    className="px-4 py-2 rounded-xl border border-[var(--cfm-border)] bg-white text-sm font-semibold"
+                    className="px-4 py-2 rounded-[10px] border border-[var(--cfm-border)] bg-white text-sm font-semibold"
                   >
                     Skip
                   </Link>
                   <button
                     type="submit"
                     disabled={savingMemory || !callerConsent || !calleeConsent}
-                    className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[var(--cfm-coral)] text-white text-sm font-bold cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-2 px-5 py-2 rounded-[10px] bg-[var(--cfm-coral)] text-white text-sm font-bold cursor-pointer disabled:opacity-50"
                   >
                     <Heart className="w-4 h-4" />
                     Save
