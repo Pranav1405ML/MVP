@@ -1,0 +1,149 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { Bell, Clock, PhoneCall, UserPlus } from "lucide-react";
+import { api } from "@/lib/api";
+import { formatFriendlyDate } from "@/lib/languages";
+import { FamilyMember, Reminder } from "@/lib/types";
+import { useApp } from "@/components/AppContext";
+import { FamilyCard } from "@/components/FamilyCard";
+
+export default function DashboardPage() {
+  const { user } = useApp();
+  const senior = Boolean(user?.senior_mode);
+
+  const [members, setMembers] = useState<FamilyMember[]>([]);
+  const [reminders, setReminders] = useState<Reminder[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    Promise.all([api.listFamily(), api.listReminders()])
+      .then(([fam, rem]) => {
+        if (cancelled) return;
+        setMembers(fam);
+        setReminders(rem.filter((r) => r.status === "upcoming"));
+        setError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "Could not load dashboard.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  const handleDismissReminder = async (id: string) => {
+    await api.dismissReminder(id);
+    setReminders((prev) => prev.filter((r) => r.id !== id));
+  };
+
+  const topReminder = reminders[0];
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="font-display text-3xl font-bold">
+            Hi, {user?.name || "there"}
+          </h1>
+          {user?.city && (
+            <p className="text-sm text-[var(--cfm-navy-muted)]">{user.city}</p>
+          )}
+        </div>
+
+        <Link
+          href="/family/new"
+          className={`inline-flex items-center gap-2 rounded-2xl bg-[var(--cfm-coral)] hover:bg-[#D84C33] text-white font-bold shadow-xs ${
+            senior ? "px-6 py-4 text-lg" : "px-4 py-2.5 text-sm"
+          }`}
+        >
+          <UserPlus className="w-4 h-4" />
+          Add Family Member
+        </Link>
+      </div>
+
+      {/* Compact Reminder Bar */}
+      {topReminder && (
+        <section className="rounded-2xl bg-[#FEF2DC] border border-[#F3D19B] px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Bell className="w-5 h-5 text-[var(--cfm-coral)] shrink-0" />
+            <div>
+              <div className="font-bold text-sm sm:text-base">{topReminder.friendly_message}</div>
+              <div className="inline-flex items-center gap-1 text-xs text-[#7C4706]">
+                <Clock className="w-3 h-3" />
+                {formatFriendlyDate(topReminder.scheduled_for)}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Link
+              href={`/call/${topReminder.member_id}`}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--cfm-coral)] text-white font-bold px-3.5 py-2 text-xs"
+            >
+              <PhoneCall className="w-3.5 h-3.5" />
+              Call
+            </Link>
+            <button
+              type="button"
+              onClick={() => handleDismissReminder(topReminder.id)}
+              className="px-3 py-2 rounded-xl bg-white/80 text-xs font-semibold cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Family Grid */}
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {[1, 2, 3].map((n) => (
+            <div
+              key={n}
+              className="h-56 rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] animate-pulse"
+            />
+          ))}
+        </div>
+      ) : error ? (
+        <div className="rounded-2xl bg-[#FDE8E2] border border-[#F3B8A8] p-4 text-sm text-[#8F2815]">
+          {error}
+        </div>
+      ) : members.length === 0 ? (
+        <div className="rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-10 text-center space-y-4">
+          <h2 className="font-display text-2xl font-bold">No family members yet</h2>
+          <p className="text-sm text-[var(--cfm-navy-muted)]">
+            Add your first family member to start calling across languages.
+          </p>
+          <Link
+            href="/family/new"
+            className="inline-flex items-center gap-2 rounded-2xl bg-[var(--cfm-coral)] text-white font-bold px-5 py-3 text-sm"
+          >
+            <UserPlus className="w-4 h-4" />
+            Add Family Member
+          </Link>
+        </div>
+      ) : (
+        <div
+          className={`grid gap-5 ${
+            senior
+              ? "grid-cols-1 md:grid-cols-2"
+              : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
+          }`}
+        >
+          {members.map((member) => (
+            <FamilyCard key={member.id} member={member} seniorMode={senior} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,69 @@
+@import "tailwindcss";
+
+:root {
+  --cfm-cream: #faf5ee;
+  --cfm-paper: #fffdf9;
+  --cfm-sand: #f2e8da;
+  --cfm-coral: #e85d44;
+  --cfm-coral-soft: #fde8e2;
+  --cfm-marigold: #f29f3d;
+  --cfm-marigold-soft: #fef2dc;
+  --cfm-navy: #162642;
+  --cfm-navy-muted: #465875;
+  --cfm-sage: #2e7d67;
+  --cfm-sage-soft: #e4f3ee;
+  --cfm-border: #eadfce;
+}
+
+@theme inline {
+  --color-background: var(--cfm-cream);
+  --color-foreground: var(--cfm-navy);
+  --font-sans: var(--font-jakarta);
+  --font-display: var(--font-fraunces);
+}
+
+html,
+body {
+  background-color: var(--cfm-cream);
+  color: var(--cfm-navy);
+  font-family: var(--font-jakarta), "Segoe UI", system-ui, sans-serif;
+}
+
+.font-display {
+  font-family: var(--font-fraunces), Georgia, serif;
+}
+
+/* Senior & High Contrast Accessibility Modes */
+[data-senior="true"] {
+  font-size: 19px;
+}
+
+[data-senior="true"] .senior-text-lg {
+  font-size: 1.25rem;
+  line-height: 1.6;
+}
+
+[data-high-contrast="true"] {
+  --cfm-cream: #fffef9;
+  --cfm-paper: #ffffff;
+  --cfm-navy: #0a1426;
+  --cfm-navy-muted: #1e2f4d;
+  --cfm-border: #99a6bd;
+  --cfm-coral: #c93b22;
+}
+
+@keyframes gentle-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+.animate-gentle-pulse {
+  animation: gentle-pulse 2.4s ease-in-out infinite;
+}
