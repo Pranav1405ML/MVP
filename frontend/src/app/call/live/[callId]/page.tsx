@@ -13,7 +13,7 @@ export default function LiveCallPage() {
   return (
     <Suspense
       fallback={
-        <div className="h-80 rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] animate-pulse" />
+        <div className="h-80 rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] animate-pulse" />
       }
     >
       <LiveCallInner />

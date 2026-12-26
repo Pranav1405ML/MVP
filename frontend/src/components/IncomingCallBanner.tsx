@@ -66,17 +66,17 @@ export function IncomingCallBanner() {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#162642]/55 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[var(--cfm-overlay)] backdrop-blur-xs flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
     >
-      <div className="max-w-sm w-full rounded-3xl bg-[var(--cfm-paper)] border-2 border-[var(--cfm-coral)] p-6 shadow-2xl text-center space-y-5 animate-gentle-pulse">
+      <div className="max-w-sm w-full rounded-[14px] bg-[var(--cfm-paper)] border-2 border-[var(--cfm-coral)] p-6 shadow-2xl text-center space-y-5 animate-gentle-pulse">
         <div className="w-16 h-16 mx-auto rounded-full bg-[var(--cfm-coral-soft)] text-[var(--cfm-coral)] flex items-center justify-center">
           <PhoneIncoming className="w-8 h-8" />
         </div>
 
         <div>
-          <div className="text-xs font-bold uppercase tracking-wider text-[var(--cfm-coral)]">
+          <div className="text-xs font-bold text-[var(--cfm-coral)]">
             Incoming Call
           </div>
           <h2 className="font-display text-2xl font-bold mt-1">
@@ -92,7 +92,7 @@ export function IncomingCallBanner() {
             type="button"
             disabled={busy}
             onClick={handleDecline}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#FDE8E2] hover:bg-[#FAD4C9] text-[#9A2E1A] font-bold py-3.5 text-sm cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-[12px] bg-[var(--cfm-coral-soft)] hover:bg-[var(--cfm-coral-edge)] text-[var(--cfm-coral-danger)] font-bold py-3.5 text-sm cursor-pointer disabled:opacity-50"
           >
             <PhoneOff className="w-4 h-4" />
             Decline
@@ -102,7 +102,7 @@ export function IncomingCallBanner() {
             type="button"
             disabled={busy}
             onClick={handleAccept}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[var(--cfm-sage)] hover:bg-[#246654] text-white font-bold py-3.5 text-sm shadow-sm cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-[12px] bg-[var(--cfm-sage)] hover:bg-[var(--cfm-sage-hover)] text-white font-bold py-3.5 text-sm shadow-sm cursor-pointer disabled:opacity-50"
           >
             <PhoneIncoming className="w-4 h-4" />
             Accept

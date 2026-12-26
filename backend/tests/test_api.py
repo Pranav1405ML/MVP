@@ -288,3 +288,69 @@ def test_user_to_user_ringing_accept_and_directional_turns(client: TestClient):
     ended = client.post(f"/api/calls/{call_data['id']}/end", headers=h_preeti)
     assert ended.status_code == 200
     assert ended.json()["status"] == "ended"
+
+
+def test_memory_media_upload_serve_and_delete(client: TestClient):
+    user = _register_user(client, "Ananya", "ananya@example.com", "9855555555")
+    headers = {"Authorization": f"Bearer {user['access_token']}"}
+
+    member = client.post(
+        "/api/family",
+        headers=headers,
+        json={
+            "name": "Dadi",
+            "relationship": "Grandmother",
+            "preferred_language": "hi-IN",
+            "interests": ["Cooking"],
+        },
+    ).json()
+
+    # Reject unsupported file type
+    bad = client.post(
+        "/api/memories/media",
+        headers=headers,
+        files=[("files", ("notes.txt", b"hello", "text/plain"))],
+    )
+    assert bad.status_code == 400
+
+    # Upload a tiny PNG image
+    png_bytes = (
+        b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+        b"\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\x0f\x00"
+        b"\x00\x01\x01\x00\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82"
+    )
+    up = client.post(
+        "/api/memories/media",
+        headers=headers,
+        files=[("files", ("family.png", png_bytes, "image/png"))],
+    )
+    assert up.status_code == 201
+    media = up.json()
+    assert len(media) == 1
+    assert media[0]["media_type"] == "image"
+
+    # File is served back
+    fetched = client.get(media[0]["url"])
+    assert fetched.status_code == 200
+    assert fetched.content == png_bytes
+
+    # Attach to a consented memory
+    mem = client.post(
+        "/api/memories",
+        headers=headers,
+        json={
+            "member_id": member["id"],
+            "title": "Diwali dinner",
+            "notes": "Took a photo together.",
+            "caller_consent": True,
+            "callee_consent": True,
+            "media": media,
+        },
+    )
+    assert mem.status_code == 201
+    assert len(mem.json()["media"]) == 1
+
+    # Deleting the memory removes the uploaded file too
+    deleted = client.delete(f"/api/memories/{mem.json()['id']}", headers=headers)
+    assert deleted.status_code == 200
+    assert client.get(media[0]["url"]).status_code == 404

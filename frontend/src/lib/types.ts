@@ -102,6 +102,15 @@ export interface Reminder {
   updated_at: string;
 }
 
+export interface MemoryMediaItem {
+  id: string;
+  filename: string;
+  url: string;
+  content_type: string;
+  media_type: "image" | "video" | "audio";
+  size_bytes: number;
+}
+
 export interface MemoryEntry {
   id: string;
   user_id: string;
@@ -114,6 +123,7 @@ export interface MemoryEntry {
   summary_mode: "none" | "live" | "demo";
   mood: string;
   tags: string[];
+  media: MemoryMediaItem[];
   caller_consent: boolean;
   callee_consent: boolean;
   created_at: string;
