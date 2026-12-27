@@ -17,6 +17,8 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("SARVAM_API_KEY", "")
     monkeypatch.setenv("GEMINI_API_KEY", "")
     monkeypatch.setenv("OPENAI_API_KEY", "")
+    monkeypatch.setenv("SMTP_USER", "")
+    monkeypatch.setenv("SMTP_PASSWORD", "")
     monkeypatch.setenv("AUTH_SECRET", "test-secret-key")
     get_settings.cache_clear()
     init_db(str(db_file))
@@ -288,3 +290,511 @@ def test_user_to_user_ringing_accept_and_directional_turns(client: TestClient):
     ended = client.post(f"/api/calls/{call_data['id']}/end", headers=h_preeti)
     assert ended.status_code == 200
     assert ended.json()["status"] == "ended"
+
+
+def test_memory_media_upload_serve_and_delete(client: TestClient):
+    user = _register_user(client, "Ananya", "ananya@example.com", "9855555555")
+    headers = {"Authorization": f"Bearer {user['access_token']}"}
+
+    member = client.post(
+        "/api/family",
+        headers=headers,
+        json={
+            "name": "Dadi",
+            "relationship": "Grandmother",
+            "preferred_language": "hi-IN",
+            "interests": ["Cooking"],
+        },
+    ).json()
+
+    # Reject unsupported file type
+    bad = client.post(
+        "/api/memories/media",
+        headers=headers,
+        files=[("files", ("program.exe", b"MZ", "application/x-msdownload"))],
+    )
+    assert bad.status_code == 400
+
+    # Upload a tiny PNG image
+    png_bytes = (
+        b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+        b"\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\x0f\x00"
+        b"\x00\x01\x01\x00\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82"
+    )
+    up = client.post(
+        "/api/memories/media",
+        headers=headers,
+        files=[("files", ("family.png", png_bytes, "image/png"))],
+    )
+    assert up.status_code == 201
+    media = up.json()
+    assert len(media) == 1
+    assert media[0]["media_type"] == "image"
+
+    # File is served back
+    fetched = client.get(media[0]["url"])
+    assert fetched.status_code == 200
+    assert fetched.content == png_bytes
+
+    # Attach to a consented memory
+    mem = client.post(
+        "/api/memories",
+        headers=headers,
+        json={
+            "member_id": member["id"],
+            "title": "Diwali dinner",
+            "notes": "Took a photo together.",
+            "caller_consent": True,
+            "callee_consent": True,
+            "media": media,
+        },
+    )
+    assert mem.status_code == 201
+    assert len(mem.json()["media"]) == 1
+
+    # Deleting the memory removes the uploaded file too
+    deleted = client.delete(f"/api/memories/{mem.json()['id']}", headers=headers)
+    assert deleted.status_code == 200
+    assert client.get(media[0]["url"]).status_code == 404
+
+
+def test_shared_vault_structured_types_latest_and_listen(client: TestClient):
+    pratik = _register_user(client, "Pratik", "pratik2@example.com", "9811111112")
+    preeti = _register_user(client, "Preeti", "preeti2@example.com", "9822222223")
+    h_pratik = {"Authorization": f"Bearer {pratik['access_token']}"}
+    h_preeti = {"Authorization": f"Bearer {preeti['access_token']}"}
+
+    mem_card = client.post(
+        "/api/family",
+        headers=h_pratik,
+        json={
+            "name": "Preeti",
+            "relationship": "Sister",
+            "preferred_language": "hi-IN",
+            "phone_hint": "9822222223",
+        },
+    ).json()
+
+    created = client.post(
+        "/api/memories",
+        headers=h_pratik,
+        json={
+            "member_id": mem_card["id"],
+            "title": "Maa's Gajar Halwa Recipe",
+            "notes": "2 cups grated carrots\n1 spoon ghee\nSlow roast carrots in ghee before adding milk.",
+            "memory_type": "recipe",
+            "caller_consent": True,
+            "callee_consent": True,
+            "generate_ai_summary": True,
+        },
+    )
+    assert created.status_code == 201
+    entry = created.json()
+    assert entry["memory_type"] == "recipe"
+    assert entry["shared_user_id"] == preeti["user"]["id"]
+    assert "ingredients" in entry["structured_data"]
+
+    # Shared memory appears in Preeti's Memory Journal too
+    preeti_list = client.get("/api/memories", headers=h_preeti).json()
+    assert len(preeti_list) == 1
+    assert preeti_list[0]["id"] == entry["id"]
+
+    # Latest memory loop returns it for Pratik
+    latest = client.get(
+        f"/api/memories/latest?member_id={mem_card['id']}", headers=h_pratik
+    ).json()
+    assert latest["latest"]["id"] == entry["id"]
+
+    # Preeti can react and listen
+    reacted = client.post(
+        f"/api/memories/{entry['id']}/react",
+        headers=h_preeti,
+        json={"emoji": "❤️"},
+    )
+    assert reacted.status_code == 200
+    assert len(reacted.json()["reactions"]) == 1
+
+    listen = client.post(f"/api/memories/{entry['id']}/listen", headers=h_preeti)
+    assert listen.status_code == 200
+    assert listen.json()["language"] == "en-IN"
+
+    # Either participant can revoke/delete the shared memory
+    assert client.delete(f"/api/memories/{entry['id']}", headers=h_preeti).status_code == 200
+    assert client.get("/api/memories", headers=h_pratik).json() == []
+
+
+def test_calendar_events_auto_reset_and_voice_postcards(client: TestClient):
+    pratik = _register_user(client, "Pratik", "pratik3@example.com", "9811111113")
+    preeti = _register_user(client, "Preeti", "preeti3@example.com", "9822222224")
+    h_pratik = {"Authorization": f"Bearer {pratik['access_token']}"}
+    h_preeti = {"Authorization": f"Bearer {preeti['access_token']}"}
+
+    mem_card = client.post(
+        "/api/family",
+        headers=h_pratik,
+        json={
+            "name": "Preeti",
+            "relationship": "Sister",
+            "preferred_language": "hi-IN",
+            "phone_hint": "9822222224",
+        },
+    ).json()
+
+    # Create a recurring reminder due right now
+    rem = client.post(
+        "/api/reminders",
+        headers=h_pratik,
+        json={
+            "member_id": mem_card["id"],
+            "title": "Check in with Preeti",
+            "scheduled_for": "2026-12-26T10:00:00+00:00",
+            "cadence": "every_3_days",
+        },
+    ).json()
+
+    # Send a Busy-Day Voice Postcard instead of dismissing -> snoozes reminder + delivers to Preeti
+    pcd = client.post(
+        "/api/postcards",
+        headers=h_pratik,
+        json={
+            "member_id": mem_card["id"],
+            "reminder_id": rem["id"],
+            "text": "Stuck in lab, calling tomorrow!",
+        },
+    )
+    assert pcd.status_code == 201
+    assert pcd.json()["recipient_user_id"] == preeti["user"]["id"]
+
+    preeti_cards = client.get("/api/postcards", headers=h_preeti).json()
+    assert len(preeti_cards) == 1
+    assert preeti_cards[0]["is_read"] is False
+    assert (
+        client.post(
+            f"/api/postcards/{preeti_cards[0]['id']}/read", headers=h_preeti
+        ).json()["is_read"]
+        is True
+    )
+
+    # Create a family event & complete a real call -> auto-resets recurring reminder
+    evt = client.post(
+        "/api/reminders/events",
+        headers=h_pratik,
+        json={
+            "member_id": mem_card["id"],
+            "title": "Preeti Birthday",
+            "event_date": "2026-12-27",
+            "event_type": "birthday",
+        },
+    )
+    assert evt.status_code == 201
+
+    call = client.post(
+        "/api/calls/start", headers=h_pratik, json={"member_id": mem_card["id"]}
+    ).json()
+    client.post(f"/api/calls/{call['id']}/accept", headers=h_preeti)
+    client.post(f"/api/calls/{call['id']}/end", headers=h_pratik)
+
+    # Verify calendar aggregates reminder, completed call, birthday event, and Christmas festival
+    cal = client.get("/api/reminders/calendar?month=2026-12", headers=h_pratik).json()
+    kinds = {item["kind"] for item in cal["items"]}
+    assert "completed_call" in kinds
+    assert "event" in kinds
+    assert "festival" in kinds
+
+
+def test_call_chat_document_and_image_attachments_saved_to_memories(client: TestClient):
+    pratik = _register_user(client, "Pratik", "pratik4@example.com", "9811111114")
+    preeti = _register_user(client, "Preeti", "preeti4@example.com", "9822222225")
+    h_pratik = {"Authorization": f"Bearer {pratik['access_token']}"}
+    h_preeti = {"Authorization": f"Bearer {preeti['access_token']}"}
+
+    mem_card = client.post(
+        "/api/family",
+        headers=h_pratik,
+        json={
+            "name": "Preeti",
+            "relationship": "Sister",
+            "preferred_language": "hi-IN",
+            "phone_hint": "9822222225",
+        },
+    ).json()
+
+    call = client.post(
+        "/api/calls/start", headers=h_pratik, json={"member_id": mem_card["id"]}
+    ).json()
+    client.post(f"/api/calls/{call['id']}/accept", headers=h_preeti)
+
+    # Upload a PDF document during the active call
+    up = client.post(
+        f"/api/calls/{call['id']}/attachments",
+        headers=h_pratik,
+        files=[("files", ("prescription.pdf", b"%PDF-1.4 sample", "application/pdf"))],
+    )
+    assert up.status_code == 201
+    attachments = up.json()
+    assert attachments[0]["media_type"] == "document"
+
+    # Send attachment-only turn (no text needed)
+    turn = client.post(
+        f"/api/calls/{call['id']}/turn",
+        headers=h_pratik,
+        json={"text": "", "attachments": attachments},
+    )
+    assert turn.status_code == 201
+    assert len(turn.json()["attachments"]) == 1
+
+    # Preeti receives the document in call sync
+    sync = client.get(
+        f"/api/calls/{call['id']}/sync?after_seq=0", headers=h_preeti
+    ).json()
+    assert len(sync["turns"]) == 1
+    assert sync["turns"][0]["attachments"][0]["filename"] == "prescription.pdf"
+
+    # Save the shared document directly into Memories -> visible to both users
+    saved_mem = client.post(
+        "/api/memories",
+        headers=h_pratik,
+        json={
+            "member_id": mem_card["id"],
+            "title": "Doctor Prescription",
+            "notes": "Shared during our call.",
+            "memory_type": "care_note",
+            "media": attachments,
+            "caller_consent": True,
+            "callee_consent": True,
+        },
+    )
+    assert saved_mem.status_code == 201
+    assert saved_mem.json()["media"][0]["media_type"] == "document"
+    assert len(client.get("/api/memories", headers=h_preeti).json()) == 1
+
+
+def test_smtp_email_honesty_and_mocked_delivery(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    user = _register_user(client, "Pratik", "pratik5@example.com", "9811111115")
+    headers = {"Authorization": f"Bearer {user['access_token']}"}
+
+    # Without SMTP creds, test-email honestly reports unconfigured (never fakes sent=True)
+    status_unconf = client.get("/api/system/status").json()
+    assert status_unconf["email_live"] is False
+    res_unconf = client.post("/api/settings/test-email", headers=headers).json()
+    assert res_unconf["sent"] is False
+    assert res_unconf["mode"] == "unconfigured"
+
+    # Configure free SMTP creds & mock smtplib.SMTP to verify live send path
+    sent_messages = []
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout=15):
+            self.host = host
+            self.port = port
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def ehlo(self):
+            pass
+
+        def starttls(self, context=None):
+            pass
+
+        def login(self, user_arg, password_arg):
+            assert user_arg == "familyhost@gmail.com"
+            assert password_arg == "app-pass-1234"
+
+        def send_message(self, msg):
+            sent_messages.append((msg["To"], msg["Subject"]))
+
+    monkeypatch.setenv("SMTP_HOST", "smtp.gmail.com")
+    monkeypatch.setenv("SMTP_PORT", "587")
+    monkeypatch.setenv("SMTP_USER", "familyhost@gmail.com")
+    monkeypatch.setenv("SMTP_PASSWORD", "app-pass-1234")
+    get_settings.cache_clear()
+    monkeypatch.setattr("app.services.email.smtplib.SMTP", FakeSMTP)
+
+    assert client.get("/api/system/status").json()["email_live"] is True
+    res_live = client.post("/api/settings/test-email", headers=headers).json()
+    assert res_live["sent"] is True
+    assert res_live["mode"] == "live"
+    assert ("pratik5@example.com", "Famili — Test Email Confirmed") in sent_messages
+
+    # Also test reminder email endpoint
+    member = client.post(
+        "/api/family",
+        headers=headers,
+        json={"name": "Maa", "relationship": "Mother", "preferred_language": "hi-IN"},
+    ).json()
+    rem = client.post(
+        "/api/reminders",
+        headers=headers,
+        json={
+            "member_id": member["id"],
+            "title": "Evening tea call",
+            "scheduled_for": "2026-12-28T17:00:00+00:00",
+            "cadence": "weekly",
+        },
+    ).json()
+    rem_email = client.post(f"/api/reminders/{rem['id']}/email", headers=headers).json()
+    assert rem_email["sent"] is True
+    assert any("Evening tea call" in subj for _, subj in sent_messages)
+
+
+def test_auto_checkins_across_all_family_members_and_digest_email(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    from datetime import datetime, timedelta, timezone
+
+    user = _register_user(client, "Pratik", "pratik6@example.com", "9811111116")
+    headers = {"Authorization": f"Bearer {user['access_token']}"}
+
+    four_days_ago = (datetime.now(timezone.utc) - timedelta(days=4)).isoformat()
+    five_days_ago = (datetime.now(timezone.utc) - timedelta(days=5)).isoformat()
+    one_day_ago = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+
+    # Add 3 family members: 2 overdue (4d and 5d with goal 3d), 1 recent (1d)
+    mom = client.post(
+        "/api/family",
+        headers=headers,
+        json={
+            "name": "Maa",
+            "relationship": "Mother",
+            "preferred_language": "hi-IN",
+            "check_in_frequency_days": 3,
+            "last_contact_at": four_days_ago,
+        },
+    ).json()
+    dadi = client.post(
+        "/api/family",
+        headers=headers,
+        json={
+            "name": "Dadi",
+            "relationship": "Grandmother",
+            "preferred_language": "ta-IN",
+            "check_in_frequency_days": 4,
+            "last_contact_at": five_days_ago,
+        },
+    ).json()
+    sis = client.post(
+        "/api/family",
+        headers=headers,
+        json={
+            "name": "Preeti",
+            "relationship": "Sister",
+            "preferred_language": "en-IN",
+            "check_in_frequency_days": 3,
+            "last_contact_at": one_day_ago,
+        },
+    ).json()
+
+    assert mom["checkin_due"] is True
+    assert dadi["checkin_due"] is True
+    assert sis["checkin_due"] is False
+
+    # Opening reminders auto-creates check-in reminders for ALL overdue members
+    rems = client.get("/api/reminders", headers=headers).json()
+    rem_member_ids = {r["member_id"] for r in rems}
+    assert mom["id"] in rem_member_ids
+    assert dadi["id"] in rem_member_ids
+    assert sis["id"] not in rem_member_ids
+
+    # Running check-ins emails a digest covering all overdue members
+    sent_messages = []
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout=15):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def ehlo(self):
+            pass
+
+        def starttls(self, context=None):
+            pass
+
+        def login(self, u, p):
+            pass
+
+        def send_message(self, msg):
+            sent_messages.append((msg["To"], msg["Subject"]))
+
+    monkeypatch.setenv("SMTP_HOST", "smtp.gmail.com")
+    monkeypatch.setenv("SMTP_PORT", "587")
+    monkeypatch.setenv("SMTP_USER", "host@gmail.com")
+    monkeypatch.setenv("SMTP_PASSWORD", "app-pass")
+    get_settings.cache_clear()
+    monkeypatch.setattr("app.services.email.smtplib.SMTP", FakeSMTP)
+
+    run_res = client.post("/api/reminders/check-ins/run", headers=headers).json()
+    assert run_res["checked_members"] == 3
+    assert len(run_res["due_members"]) == 2
+    assert run_res["email_result"]["sent"] is True
+    assert any("2 family members" in subj for _, subj in sent_messages)
+
+
+def test_raw_audio_relay_for_original_voice(client: TestClient):
+    pratik = _register_user(client, "Pratik", "pratik_audio@example.com", "9811111191")
+    preeti = _register_user(client, "Preeti", "preeti_audio@example.com", "9822222291")
+    h_pratik = {"Authorization": f"Bearer {pratik['access_token']}"}
+    h_preeti = {"Authorization": f"Bearer {preeti['access_token']}"}
+
+    mem_card = client.post(
+        "/api/family",
+        headers=h_pratik,
+        json={
+            "name": "Preeti",
+            "relationship": "Sister",
+            "preferred_language": "hi-IN",
+            "phone_hint": "9822222291",
+        },
+    ).json()
+
+    call = client.post(
+        "/api/calls/start", headers=h_pratik, json={"member_id": mem_card["id"]}
+    ).json()
+    client.post(f"/api/calls/{call['id']}/accept", headers=h_preeti)
+
+    push_1 = client.post(
+        f"/api/calls/{call['id']}/audio",
+        headers=h_pratik,
+        json={"audio_base64": "UklGRg==", "mime_type": "audio/wav"},
+    )
+    assert push_1.status_code == 200
+    assert push_1.json()["seq"] == 1
+
+    # Sender does not receive their own raw chunk back
+    pratik_pull = client.get(
+        f"/api/calls/{call['id']}/audio?after_seq=0", headers=h_pratik
+    ).json()
+    assert pratik_pull["latest_seq"] == 1
+    assert pratik_pull["chunks"] == []
+
+    # Callee receives the sender's continuous original voice chunk
+    preeti_pull = client.get(
+        f"/api/calls/{call['id']}/audio?after_seq=0", headers=h_preeti
+    ).json()
+    assert preeti_pull["latest_seq"] == 1
+    assert len(preeti_pull["chunks"]) == 1
+    assert preeti_pull["chunks"][0]["audio_base64"] == "UklGRg=="
+
+    # Switching listen mode updates session state for the other participant
+    updated_callee = client.put(
+        f"/api/calls/{call['id']}/listen-mode",
+        headers=h_preeti,
+        json={"listen_mode": "original"},
+    ).json()
+    assert updated_callee["callee_listen_mode"] == "original"
+    assert updated_callee["caller_listen_mode"] == "translated"
+
+    synced_caller = client.get(
+        f"/api/calls/{call['id']}/sync?after_seq=0", headers=h_pratik
+    ).json()
+    assert synced_caller["session"]["callee_listen_mode"] == "original"

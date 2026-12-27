@@ -29,6 +29,8 @@ export interface UserProfile {
   high_contrast: boolean;
   voice_assisted_cues: boolean;
   auto_play_translated_tts: boolean;
+  show_festival_reminders: boolean;
+  email_notifications: boolean;
   created_at: string;
 }
 
@@ -66,6 +68,9 @@ export interface FamilyMember {
   check_in_frequency_days: number;
   last_contact_at: string | null;
   last_contact_summary: string;
+  last_checkin_email_at?: string | null;
+  days_since_contact: number;
+  checkin_due: boolean;
   phone_hint: string;
   email: string;
   created_at: string;
@@ -102,6 +107,23 @@ export interface Reminder {
   updated_at: string;
 }
 
+export type MemoryType = "general" | "recipe" | "story" | "care_note";
+
+export interface MemoryMediaItem {
+  id: string;
+  filename: string;
+  url: string;
+  content_type: string;
+  media_type: "image" | "video" | "audio" | "document";
+  size_bytes: number;
+}
+
+export interface MemoryReaction {
+  user_id: string;
+  user_name: string;
+  emoji: string;
+}
+
 export interface MemoryEntry {
   id: string;
   user_id: string;
@@ -112,10 +134,95 @@ export interface MemoryEntry {
   notes: string;
   ai_summary?: string | null;
   summary_mode: "none" | "live" | "demo";
+  memory_type: MemoryType;
+  structured_data: {
+    ingredients?: string[];
+    steps?: string[];
+    action_items?: string[];
+    follow_up_date?: string;
+    takeaway?: string;
+  };
   mood: string;
   tags: string[];
+  media: MemoryMediaItem[];
+  shared_user_id?: string | null;
+  shared_by_name?: string | null;
+  shared_with_name?: string | null;
+  reactions: MemoryReaction[];
   caller_consent: boolean;
   callee_consent: boolean;
+  created_at: string;
+}
+
+export interface MemoryLatestResponse {
+  latest: MemoryEntry | null;
+  throwback: MemoryEntry | null;
+}
+
+export interface MemoryListenResponse {
+  text_spoken: string;
+  language: LanguageCode;
+  audio_base64?: string | null;
+  audio_mime_type?: string | null;
+  use_browser_speech_fallback: boolean;
+  mode: "live" | "demo";
+}
+
+export type FamilyEventType =
+  | "birthday"
+  | "anniversary"
+  | "checkup"
+  | "festival"
+  | "custom";
+
+export interface FamilyEvent {
+  id: string;
+  user_id: string;
+  member_id?: string | null;
+  member_name?: string | null;
+  title: string;
+  event_date: string;
+  event_type: FamilyEventType;
+  recurring_yearly: boolean;
+  created_at: string;
+}
+
+export interface CalendarItem {
+  id: string;
+  date: string;
+  kind: "reminder" | "completed_call" | "event" | "festival";
+  title: string;
+  subtitle: string;
+  member_id?: string | null;
+  member_name?: string | null;
+  status: string;
+  event_type?: string | null;
+  is_soon: boolean;
+}
+
+export interface CalendarResponse {
+  month: string;
+  show_festivals: boolean;
+  items: CalendarItem[];
+  upcoming_events: CalendarItem[];
+}
+
+export interface VoicePostcard {
+  id: string;
+  sender_user_id: string;
+  sender_name: string;
+  recipient_user_id?: string | null;
+  member_id: string;
+  reminder_id?: string | null;
+  original_text: string;
+  translated_text: string;
+  source_language: LanguageCode;
+  target_language: LanguageCode;
+  audio_base64?: string | null;
+  audio_mime_type?: string | null;
+  use_browser_speech_fallback: boolean;
+  mode: "live" | "demo";
+  is_read: boolean;
   created_at: string;
 }
 
@@ -123,10 +230,35 @@ export interface SystemStatus {
   mode: "live" | "demo";
   sarvam_live: boolean;
   llm_live: boolean;
+  email_live?: boolean;
+  smtp_sender?: string;
   webrtc_signaling: string;
   banner_title: string;
   banner_description: string;
   supported_languages: Array<{ code: LanguageCode; label: string }>;
+}
+
+export interface EmailSendResult {
+  sent: boolean;
+  mode: "live" | "unconfigured" | "skipped" | "error";
+  recipient: string;
+  note: string;
+}
+
+export interface CheckInMemberStatus {
+  member_id: string;
+  name: string;
+  relationship: string;
+  days_since_contact: number;
+  check_in_frequency_days: number;
+  reminder_created: boolean;
+}
+
+export interface CheckInRunResult {
+  checked_members: number;
+  due_members: CheckInMemberStatus[];
+  reminders_created: number;
+  email_result?: EmailSendResult | null;
 }
 
 export interface VoiceTurnResult {
@@ -165,6 +297,7 @@ export interface AssistantStarterResponse {
 }
 
 export type CallSessionStatus = "ringing" | "accepted" | "declined" | "ended";
+export type ListenMode = "translated" | "original";
 
 export interface CallSession {
   id: string;
@@ -177,6 +310,8 @@ export interface CallSession {
   callee_name: string;
   callee_language: LanguageCode;
   callee_registered: boolean;
+  caller_listen_mode: ListenMode;
+  callee_listen_mode: ListenMode;
   status: CallSessionStatus;
   created_at: string;
   updated_at: string;
@@ -195,6 +330,7 @@ export interface CallTurnEvent {
   audio_mime_type?: string | null;
   use_browser_speech_fallback: boolean;
   mode: "live" | "demo";
+  attachments: MemoryMediaItem[];
   created_at: string;
 }
 

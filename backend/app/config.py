@@ -1,13 +1,35 @@
 from __future__ import annotations
 
+import socket
 from functools import lru_cache
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
+
+
+def detect_lan_ip() -> Optional[str]:
+    """Detect the active LAN/hotspot IPv4 address without sending network packets."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("10.255.255.255", 1))
+            ip = s.getsockname()[0]
+            if ip and not ip.startswith("127."):
+                return ip
+    except OSError:
+        pass
+    try:
+        _, _, ips = socket.gethostbyname_ex(socket.gethostname())
+        for ip in ips:
+            if not ip.startswith("127.") and not ip.startswith("169.254."):
+                return ip
+    except OSError:
+        pass
+    return None
 
 
 class Settings(BaseSettings):
@@ -23,6 +45,7 @@ class Settings(BaseSettings):
     backend_port: int = 8000
     database_path: str = str(ROOT_DIR / "backend" / "data" / "call_family_more.db")
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    cors_origin_regex: str = r"https://.*\.vercel\.app"
     auth_secret: str = "cfm-local-dev-secret-change-in-env"
 
     sarvam_api_key: str = ""
@@ -31,9 +54,27 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     openai_api_key: str = ""
 
+    # Free SMTP Email Delivery (e.g., Gmail App Password on smtp.gmail.com:465 or 587)
+    smtp_host: str = Field(
+        default="smtp.gmail.com",
+        validation_alias=AliasChoices("SMTP_HOST", "SMTP_SERVER"),
+    )
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from_name: str = "Famili"
+    smtp_from_email: str = ""
+    app_base_url: str = ""
+
     @property
     def cors_origin_list(self) -> List[str]:
-        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        origins = [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        lan_ip = detect_lan_ip()
+        if lan_ip:
+            lan_origin = f"http://{lan_ip}:3000"
+            if lan_origin not in origins:
+                origins.append(lan_origin)
+        return origins
 
     @property
     def has_sarvam_key(self) -> bool:
@@ -46,6 +87,21 @@ class Settings(BaseSettings):
             or (self.openai_api_key and self.openai_api_key.strip())
             or self.has_sarvam_key
         )
+
+    @property
+    def has_smtp_config(self) -> bool:
+        return bool(
+            self.smtp_host.strip()
+            and self.smtp_user.strip()
+            and self.smtp_password.strip()
+        )
+
+    @property
+    def effective_app_url(self) -> str:
+        if self.app_base_url.strip():
+            return self.app_base_url.strip().rstrip("/")
+        lan_ip = detect_lan_ip()
+        return f"http://{lan_ip}:3000" if lan_ip else "http://localhost:3000"
 
 
 @lru_cache

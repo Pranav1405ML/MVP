@@ -1,19 +1,30 @@
 import {
   AssistantStarterResponse,
   AuthResponse,
+  CalendarResponse,
   CallSession,
   CallSyncResponse,
   CallTurnEvent,
+  CheckInRunResult,
+  EmailSendResult,
+  FamilyEvent,
+  FamilyEventType,
   FamilyMember,
   FamilyMemberInput,
   LanguageCode,
+  ListenMode,
   LoginInput,
   MemoryEntry,
+  MemoryLatestResponse,
+  MemoryListenResponse,
+  MemoryMediaItem,
+  MemoryType,
   RegisterInput,
   Reminder,
   ReminderCadence,
   SystemStatus,
   UserProfile,
+  VoicePostcard,
   VoiceTurnResult,
 } from "./types";
 
@@ -31,11 +42,29 @@ export function getWsBase(): string {
   if (process.env.NEXT_PUBLIC_WS_URL) {
     return process.env.NEXT_PUBLIC_WS_URL.replace(/\/$/, "");
   }
+  if (process.env.NEXT_PUBLIC_API_URL) {
+    return process.env.NEXT_PUBLIC_API_URL.replace(/\/$/, "").replace(
+      /^http/i,
+      "ws"
+    );
+  }
   if (typeof window !== "undefined") {
     const proto = window.location.protocol === "https:" ? "wss" : "ws";
-    return `${proto}://${window.location.hostname}:8000`;
+    const isLocalHost =
+      window.location.port === "3000" ||
+      window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1";
+    return isLocalHost
+      ? `${proto}://${window.location.hostname}:8000`
+      : `${proto}://${window.location.host}`;
   }
   return "ws://localhost:8000";
+}
+
+export function resolveMediaUrl(url: string): string {
+  if (!url) return "";
+  if (/^https?:\/\//i.test(url)) return url;
+  return `${getApiBase()}${url}`;
 }
 
 export const WS_BASE = getWsBase();
@@ -106,12 +135,18 @@ export const api = {
         | "high_contrast"
         | "voice_assisted_cues"
         | "auto_play_translated_tts"
+        | "show_festival_reminders"
+        | "email_notifications"
       >
     >
   ) =>
     apiFetch<UserProfile>("/api/settings", {
       method: "PUT",
       body: JSON.stringify(payload),
+    }),
+  sendTestEmail: () =>
+    apiFetch<EmailSendResult>("/api/settings/test-email", {
+      method: "POST",
     }),
 
   listFamily: () => apiFetch<FamilyMember[]>("/api/family"),
@@ -164,19 +199,63 @@ export const api = {
     apiFetch<{ deleted: boolean; id: string }>(`/api/reminders/${id}`, {
       method: "DELETE",
     }),
+  emailReminder: (id: string) =>
+    apiFetch<EmailSendResult>(`/api/reminders/${id}/email`, {
+      method: "POST",
+    }),
+  runFamilyCheckIns: () =>
+    apiFetch<CheckInRunResult>("/api/reminders/check-ins/run", {
+      method: "POST",
+    }),
 
-  listMemories: (memberId?: string) =>
-    apiFetch<MemoryEntry[]>(
-      memberId
-        ? `/api/memories?member_id=${encodeURIComponent(memberId)}`
-        : "/api/memories"
+  listCalendar: (month: string) =>
+    apiFetch<CalendarResponse>(
+      `/api/reminders/calendar?month=${encodeURIComponent(month)}`
     ),
+  createFamilyEvent: (payload: {
+    member_id?: string | null;
+    title: string;
+    event_date: string;
+    event_type: FamilyEventType;
+    recurring_yearly?: boolean;
+  }) =>
+    apiFetch<FamilyEvent>("/api/reminders/events", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  deleteFamilyEvent: (eventId: string) =>
+    apiFetch<{ deleted: boolean; id: string }>(`/api/reminders/events/${eventId}`, {
+      method: "DELETE",
+    }),
+
+  listMemories: (memberId?: string, memoryType?: MemoryType) => {
+    const params = new URLSearchParams();
+    if (memberId) params.set("member_id", memberId);
+    if (memoryType) params.set("memory_type", memoryType);
+    const qs = params.toString();
+    return apiFetch<MemoryEntry[]>(qs ? `/api/memories?${qs}` : "/api/memories");
+  },
+  getLatestMemory: (memberId: string) =>
+    apiFetch<MemoryLatestResponse>(
+      `/api/memories/latest?member_id=${encodeURIComponent(memberId)}`
+    ),
+  uploadMemoryMedia: (files: File[]) => {
+    const form = new FormData();
+    files.forEach((f) => form.append("files", f, f.name));
+    return apiFetch<MemoryMediaItem[]>("/api/memories/media", {
+      method: "POST",
+      body: form,
+    });
+  },
   createMemory: (payload: {
     member_id: string;
     title: string;
     notes: string;
+    memory_type?: MemoryType;
+    structured_data?: Record<string, unknown>;
     mood: string;
     tags: string[];
+    media?: MemoryMediaItem[];
     caller_consent: boolean;
     callee_consent: boolean;
     generate_ai_summary: boolean;
@@ -186,10 +265,38 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  attachMemoryMedia: (memoryId: string, mediaItems: MemoryMediaItem[]) =>
+    apiFetch<MemoryEntry>(`/api/memories/${memoryId}/media`, {
+      method: "POST",
+      body: JSON.stringify(mediaItems),
+    }),
+  reactToMemory: (memoryId: string, emoji: string) =>
+    apiFetch<MemoryEntry>(`/api/memories/${memoryId}/react`, {
+      method: "POST",
+      body: JSON.stringify({ emoji }),
+    }),
+  listenToMemory: (memoryId: string) =>
+    apiFetch<MemoryListenResponse>(`/api/memories/${memoryId}/listen`, {
+      method: "POST",
+    }),
   deleteMemory: (id: string) =>
     apiFetch<{ deleted: boolean; id: string }>(`/api/memories/${id}`, {
       method: "DELETE",
     }),
+
+  listPostcards: () => apiFetch<VoicePostcard[]>("/api/postcards"),
+  sendPostcard: (payload: {
+    member_id: string;
+    reminder_id?: string | null;
+    text: string;
+    source_language?: LanguageCode;
+  }) =>
+    apiFetch<VoicePostcard>("/api/postcards", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  markPostcardRead: (id: string) =>
+    apiFetch<VoicePostcard>(`/api/postcards/${id}/read`, { method: "POST" }),
 
   voiceTurn: (payload: {
     speaker_role: "caller" | "callee";
@@ -219,7 +326,12 @@ export const api = {
 
   speechToText: (audioBlob: Blob, languageCode: LanguageCode) => {
     const form = new FormData();
-    form.append("audio", audioBlob, "recording.webm");
+    const ext = audioBlob.type.includes("wav")
+      ? "wav"
+      : audioBlob.type.includes("mp4")
+        ? "mp4"
+        : "webm";
+    form.append("audio", audioBlob, `recording.${ext}`);
     form.append("language_code", languageCode);
     return apiFetch<{
       transcript: string;
@@ -262,10 +374,24 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ language }),
     }),
+  updateCallListenMode: (callId: string, listenMode: ListenMode) =>
+    apiFetch<CallSession>(`/api/calls/${callId}/listen-mode`, {
+      method: "PUT",
+      body: JSON.stringify({ listen_mode: listenMode }),
+    }),
+  uploadCallAttachments: (callId: string, files: File[]) => {
+    const form = new FormData();
+    files.forEach((f) => form.append("files", f, f.name));
+    return apiFetch<MemoryMediaItem[]>(`/api/calls/${callId}/attachments`, {
+      method: "POST",
+      body: form,
+    });
+  },
   sendCallTurn: (
     callId: string,
     payload: {
-      text: string;
+      text?: string;
+      attachments?: MemoryMediaItem[];
       source_language?: LanguageCode;
       target_language?: LanguageCode;
     }
@@ -276,4 +402,19 @@ export const api = {
     }),
   syncCall: (callId: string, afterSeq: number) =>
     apiFetch<CallSyncResponse>(`/api/calls/${callId}/sync?after_seq=${afterSeq}`),
+  pushCallAudio: (callId: string, audioBase64: string, mimeType = "audio/wav") =>
+    apiFetch<{ seq: number }>(`/api/calls/${callId}/audio`, {
+      method: "POST",
+      body: JSON.stringify({ audio_base64: audioBase64, mime_type: mimeType }),
+    }),
+  pullCallAudio: (callId: string, afterSeq: number) =>
+    apiFetch<{
+      latest_seq: number;
+      chunks: Array<{
+        seq: number;
+        sender_user_id: string;
+        audio_base64: string;
+        mime_type: string;
+      }>;
+    }>(`/api/calls/${callId}/audio?after_seq=${afterSeq}`),
 };

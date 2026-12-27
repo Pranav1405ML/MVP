@@ -1,36 +1,167 @@
+/* Hallmark v2 · theme: dose structure + original cream/coral palette (kept by request) · shape: app */
 @import "tailwindcss";
 
 :root {
+  /* Original Call Family More palette (preserved inside Hallmark tokens) */
+  --color-paper: #faf5ee;
+  --color-paper-2: #f2e8da;
+  --color-paper-3: #fde8e2;
+  --color-ink: #162642;
+  --color-ink-2: #2c4063;
+  --color-muted: #465875;
+  --color-rule: #eadfce;
+  --color-accent: #e85d44;
+  --color-accent-deep: #c93b22;
+  --color-accent-soft: #fde8e2;
+  --color-accent-ink: #fffdf9;
+  --color-focus: #c93b22;
+  --p-mon: #fde8e2;
+  --p-tue: #fef2dc;
+  --p-wed: #f2e8da;
+  --p-thu: #e4f3ee;
+  --p-fri: #f3f6fb;
+  --p-sat: #eadfce;
+  --p-sun: #fde8e2;
+  --light: #fffdf9;
+  --light-glow: rgba(255, 253, 249, 0.9);
+  --glint: #fffdf9;
+  --radius-card: 14px;
+  --radius-input: 10px;
+  --radius-pill: 999px;
+  --shadow-card: 0 1px 2px rgba(22, 38, 66, 0.06),
+    0 20px 40px -24px rgba(22, 38, 66, 0.16);
+  --shadow-lift: 0 1px 1px rgba(22, 38, 66, 0.08),
+    8px 18px 28px -14px rgba(22, 38, 66, 0.16),
+    18px 40px 60px -30px rgba(22, 38, 66, 0.14);
+  --tracking-display: -0.03em;
+
+  /* App semantic tokens (original cream / coral / marigold / navy / sage) */
   --cfm-cream: #faf5ee;
   --cfm-paper: #fffdf9;
   --cfm-sand: #f2e8da;
   --cfm-coral: #e85d44;
+  --cfm-coral-hover: #d84c33;
+  --cfm-coral-dark: #c93b22;
+  --cfm-coral-ink: #8f2815;
+  --cfm-coral-danger: #9a2e1a;
+  --cfm-coral-danger-hover: #a92d17;
   --cfm-coral-soft: #fde8e2;
+  --cfm-coral-wash: #fef6f3;
+  --cfm-coral-border: #f3b8a8;
+  --cfm-coral-border-soft: #f3c6ba;
+  --cfm-coral-tint: #f5d3ca;
+  --cfm-coral-edge: #fad4c9;
   --cfm-marigold: #f29f3d;
   --cfm-marigold-soft: #fef2dc;
+  --cfm-marigold-hover: #fce8be;
+  --cfm-marigold-ink: #7c4706;
+  --cfm-marigold-ink-soft: #8f530b;
+  --cfm-marigold-border: #f3d49b;
+  --cfm-marigold-border-soft: #f3d19b;
+  --cfm-marigold-border-warm: #f4d08e;
+  --cfm-marigold-border-light: #f5d69e;
   --cfm-navy: #162642;
   --cfm-navy-muted: #465875;
+  --cfm-navy-wash: #f3f6fb;
+  --cfm-navy-border: #d7e1f0;
+  --cfm-overlay: rgba(22, 38, 66, 0.55);
+  --cfm-overlay-soft: rgba(22, 38, 66, 0.5);
   --cfm-sage: #2e7d67;
+  --cfm-sage-hover: #246654;
+  --cfm-sage-ink: #1d5e4c;
   --cfm-sage-soft: #e4f3ee;
+  --cfm-sage-border: #b5dfd2;
   --cfm-border: #eadfce;
+
+  /* High-contrast token presets */
+  --cfm-hc-cream: #fffef9;
+  --cfm-hc-paper: #fdfcf7;
+  --cfm-hc-navy: #0a1426;
+  --cfm-hc-navy-muted: #1e2f4d;
+  --cfm-hc-border: #99a6bd;
+  --cfm-hc-coral: #c93b22;
+
+  /* Fonts */
+  --font-display: var(--font-schibsted), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+  --font-outlier: var(--font-dm-mono), ui-monospace, monospace;
 }
 
 @theme inline {
-  --color-background: var(--cfm-cream);
-  --color-foreground: var(--cfm-navy);
-  --font-sans: var(--font-jakarta);
-  --font-display: var(--font-fraunces);
+  --color-background: var(--color-paper);
+  --color-foreground: var(--color-ink);
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display);
+  --font-mono: var(--font-outlier);
 }
 
 html,
 body {
-  background-color: var(--cfm-cream);
-  color: var(--cfm-navy);
-  font-family: var(--font-jakarta), "Segoe UI", system-ui, sans-serif;
+  overflow-x: clip;
+  background-color: var(--color-paper);
+  background-image:
+    radial-gradient(ellipse 80% 50% at 15% 0%, var(--light-glow), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  line-height: 1.5;
+  scrollbar-color: var(--color-rule) var(--color-paper);
 }
 
-.font-display {
-  font-family: var(--font-fraunces), Georgia, serif;
+::selection {
+  background: var(--color-accent-soft);
+  color: var(--color-ink);
+}
+
+.font-display,
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: var(--tracking-display);
+  text-wrap: balance;
+}
+
+.font-mono-label {
+  font-family: var(--font-outlier);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dose surfaces: moulded card & translucent tinted plastic */
+.dose-surface {
+  border-radius: var(--radius-card);
+  background: var(--glint);
+  box-shadow: var(--shadow-card);
+}
+
+.dose-plastic {
+  --tint: var(--p-thu);
+  border-radius: var(--radius-card);
+  background:
+    linear-gradient(color-mix(in oklab, var(--glint) 34%, transparent), transparent 22%),
+    color-mix(in oklab, var(--tint) 58%, transparent);
+  box-shadow:
+    inset 0 1.5px 0 var(--glint),
+    inset 0 -20px 32px -26px color-mix(in oklab, var(--tint) 42%, var(--color-ink));
+}
+
+/* Global focus ring (instant, high-contrast pharmacy green) */
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Moulded plastic button feedback */
+button:not(:disabled),
+a[href] {
+  transition-property: color, background-color, border-color, box-shadow, transform;
+  transition-duration: 120ms;
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+button:not(:disabled):active,
+a[href]:active {
+  transform: translateY(2px);
 }
 
 /* Senior & High Contrast Accessibility Modes */
@@ -44,12 +175,13 @@ body {
 }
 
 [data-high-contrast="true"] {
-  --cfm-cream: #fffef9;
-  --cfm-paper: #ffffff;
-  --cfm-navy: #0a1426;
-  --cfm-navy-muted: #1e2f4d;
-  --cfm-border: #99a6bd;
-  --cfm-coral: #c93b22;
+  --cfm-cream: var(--cfm-hc-cream);
+  --cfm-paper: var(--cfm-hc-paper);
+  --cfm-navy: var(--cfm-hc-navy);
+  --cfm-navy-muted: var(--cfm-hc-navy-muted);
+  --cfm-border: var(--cfm-hc-border);
+  --cfm-coral: var(--cfm-hc-coral);
+  --color-accent: var(--cfm-hc-coral);
 }
 
 @keyframes gentle-pulse {
@@ -66,4 +198,14 @@ body {
 
 .animate-gentle-pulse {
   animation: gentle-pulse 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-gentle-pulse {
+    animation: none;
+  }
+  button:not(:disabled):active,
+  a[href]:active {
+    transform: none;
+  }
 }

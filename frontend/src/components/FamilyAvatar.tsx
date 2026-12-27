@@ -76,7 +76,7 @@ export function FamilyAvatar({
       viewBox="0 0 80 80"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={`shrink-0 rounded-2xl ${className}`}
+      className={`shrink-0 rounded-[12px] ${className}`}
       aria-hidden="true"
     >
       <rect width="80" height="80" rx="20" fill={p.bg} />

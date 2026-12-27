@@ -98,7 +98,7 @@ export function FamilyForm({
         Back
       </Link>
 
-      <div className="rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-6 sm:p-8 shadow-sm">
+      <div className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-6 sm:p-8 shadow-sm">
         <div className="flex items-center gap-4 mb-6">
           <FamilyAvatar style={avatarStyle} size={64} />
           <h1 className="font-display text-2xl font-bold">
@@ -107,7 +107,7 @@ export function FamilyForm({
         </div>
 
         {error && (
-          <div className="mb-4 rounded-2xl bg-[#FDE8E2] border border-[#F3B8A8] text-[#8F2815] px-4 py-3 text-sm font-medium">
+          <div className="mb-4 rounded-[12px] bg-[var(--cfm-coral-soft)] border border-[var(--cfm-coral-border)] text-[var(--cfm-coral-ink)] px-4 py-3 text-sm font-medium">
             {error}
           </div>
         )}
@@ -115,7 +115,7 @@ export function FamilyForm({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold uppercase mb-1" htmlFor="member-name">
+              <label className="block text-xs font-bold mb-1" htmlFor="member-name">
                 Name *
               </label>
               <input
@@ -124,12 +124,12 @@ export function FamilyForm({
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full rounded-xl border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
+                className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase mb-1" htmlFor="member-rel">
+              <label className="block text-xs font-bold mb-1" htmlFor="member-rel">
                 Relationship *
               </label>
               <input
@@ -138,21 +138,21 @@ export function FamilyForm({
                 required
                 value={relationship}
                 onChange={(e) => setRelationship(e.target.value)}
-                className="w-full rounded-xl border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
+                className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold uppercase mb-1" htmlFor="member-lang">
+              <label className="block text-xs font-bold mb-1" htmlFor="member-lang">
                 Preferred Language
               </label>
               <select
                 id="member-lang"
                 value={preferredLanguage}
                 onChange={(e) => setPreferredLanguage(e.target.value as LanguageCode)}
-                className="w-full rounded-xl border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
+                className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
               >
                 {LANGUAGES.map((l) => (
                   <option key={l.code} value={l.code}>
@@ -163,7 +163,7 @@ export function FamilyForm({
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase mb-1" htmlFor="member-loc">
+              <label className="block text-xs font-bold mb-1" htmlFor="member-loc">
                 City
               </label>
               <input
@@ -171,20 +171,20 @@ export function FamilyForm({
                 type="text"
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
-                className="w-full rounded-xl border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
+                className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
               />
             </div>
           </div>
 
           <div>
-            <span className="block text-xs font-bold uppercase mb-2">Avatar</span>
+            <span className="block text-xs font-bold mb-2">Avatar</span>
             <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
               {AVATAR_OPTIONS.map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
                   onClick={() => setAvatarStyle(opt.id)}
-                  className={`flex flex-col items-center gap-1 p-2 rounded-2xl border cursor-pointer ${
+                  className={`flex flex-col items-center gap-1 p-2 rounded-[12px] border cursor-pointer ${
                     avatarStyle === opt.id
                       ? "border-[var(--cfm-coral)] bg-[var(--cfm-coral-soft)]"
                       : "border-[var(--cfm-border)] bg-white"
@@ -200,7 +200,7 @@ export function FamilyForm({
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase mb-1" htmlFor="member-interests">
+            <label className="block text-xs font-bold mb-1" htmlFor="member-interests">
               Interests (comma separated)
             </label>
             <input
@@ -209,13 +209,13 @@ export function FamilyForm({
               value={interestsText}
               onChange={(e) => setInterestsText(e.target.value)}
               placeholder="Gardening, Cricket, Cooking"
-              className="w-full rounded-xl border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
+              className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-bold uppercase mb-1" htmlFor="member-phone">
+              <label className="block text-xs font-bold mb-1" htmlFor="member-phone">
                 Phone (for calling)
               </label>
               <input
@@ -224,12 +224,12 @@ export function FamilyForm({
                 value={phoneHint}
                 onChange={(e) => setPhoneHint(e.target.value)}
                 placeholder="+91 ..."
-                className="w-full rounded-xl border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
+                className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase mb-1" htmlFor="member-email">
+              <label className="block text-xs font-bold mb-1" htmlFor="member-email">
                 Email (for calling)
               </label>
               <input
@@ -238,12 +238,12 @@ export function FamilyForm({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@example.com"
-                className="w-full rounded-xl border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
+                className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase mb-1" htmlFor="member-freq">
+              <label className="block text-xs font-bold mb-1" htmlFor="member-freq">
                 Check-in (days)
               </label>
               <input
@@ -253,13 +253,13 @@ export function FamilyForm({
                 max={90}
                 value={checkInDays}
                 onChange={(e) => setCheckInDays(Number(e.target.value))}
-                className="w-full rounded-xl border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
+                className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase mb-1" htmlFor="member-notes">
+            <label className="block text-xs font-bold mb-1" htmlFor="member-notes">
               Notes
             </label>
             <textarea
@@ -267,7 +267,7 @@ export function FamilyForm({
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="w-full rounded-xl border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
+              className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
             />
           </div>
 
@@ -277,7 +277,7 @@ export function FamilyForm({
                 type="button"
                 onClick={handleDelete}
                 disabled={deleting}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#F3B8A8] text-[#9A2E1A] hover:bg-[#FDE8E2] text-sm font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] border border-[var(--cfm-coral-border)] text-[var(--cfm-coral-danger)] hover:bg-[var(--cfm-coral-soft)] text-sm font-semibold cursor-pointer"
               >
                 <Trash2 className="w-4 h-4" />
                 {deleting ? "Removing..." : "Remove"}
@@ -289,14 +289,14 @@ export function FamilyForm({
             <div className="flex items-center gap-2">
               <Link
                 href="/"
-                className="px-4 py-2 rounded-xl border border-[var(--cfm-border)] bg-white text-sm font-semibold"
+                className="px-4 py-2 rounded-[10px] border border-[var(--cfm-border)] bg-white text-sm font-semibold"
               >
                 Cancel
               </Link>
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[var(--cfm-coral)] hover:bg-[#D84C33] text-white text-sm font-bold cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-2 px-5 py-2 rounded-[10px] bg-[var(--cfm-coral)] hover:bg-[var(--cfm-coral-hover)] text-white text-sm font-bold cursor-pointer disabled:opacity-60"
               >
                 <Save className="w-4 h-4" />
                 {saving ? "Saving..." : "Save"}

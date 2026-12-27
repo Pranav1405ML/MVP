@@ -103,24 +103,24 @@ export default function AssistantPage() {
       </div>
 
       {members.length === 0 ? (
-        <div className="rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-10 text-center space-y-3">
+        <div className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-10 text-center space-y-3">
           <p className="font-semibold">Add a family member first to generate conversation topics.</p>
           <Link
             href="/family/new"
-            className="inline-block px-5 py-2.5 rounded-xl bg-[var(--cfm-coral)] text-white text-sm font-bold"
+            className="inline-block px-5 py-2.5 rounded-[10px] bg-[var(--cfm-coral)] text-white text-sm font-bold"
           >
             Add Family Member
           </Link>
         </div>
       ) : (
         <>
-          <div className="rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-bold uppercase mb-1">Family Member</label>
+              <label className="block text-xs font-bold mb-1">Family Member</label>
               <select
                 value={selectedId}
                 onChange={(e) => setSelectedId(e.target.value)}
-                className="w-full rounded-xl border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm font-semibold"
+                className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm font-semibold"
               >
                 {members.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -131,7 +131,7 @@ export default function AssistantPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase mb-1">Topic Type</label>
+              <label className="block text-xs font-bold mb-1">Topic Type</label>
               <select
                 value={focus}
                 onChange={(e) =>
@@ -139,7 +139,7 @@ export default function AssistantPage() {
                     e.target.value as "starter" | "silence_breaker" | "gentle_checkin"
                   )
                 }
-                className="w-full rounded-xl border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm font-semibold"
+                className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm font-semibold"
               >
                 <option value="starter">Starters</option>
                 <option value="silence_breaker">Break Silence</option>
@@ -148,22 +148,22 @@ export default function AssistantPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase mb-1">Context</label>
+              <label className="block text-xs font-bold mb-1">Context</label>
               <div className="flex gap-2">
                 <input
                   type="text"
                   value={contextText}
                   onChange={(e) => setContextText(e.target.value)}
                   placeholder="Optional topic"
-                  className="flex-1 rounded-xl border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
+                  className="flex-1 rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
                 />
                 <button
                   type="button"
                   onClick={generate}
                   disabled={loading}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--cfm-coral)] text-white text-sm font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[10px] bg-[var(--cfm-coral)] text-white text-sm font-bold cursor-pointer"
                 >
-                  <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+                  <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin motion-reduce:animate-none" : ""}`} />
                 </button>
               </div>
             </div>
@@ -173,16 +173,16 @@ export default function AssistantPage() {
             {starters.map((st) => (
               <div
                 key={st.id}
-                className="rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm flex flex-col justify-between space-y-4"
+                className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm flex flex-col justify-between space-y-4"
               >
                 <div className="space-y-3">
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--cfm-marigold-soft)] text-[#7C4706]">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--cfm-marigold-soft)] text-[var(--cfm-marigold-ink)]">
                     <Sparkles className="w-3 h-3" />
                     {st.topic_tag}
                   </span>
                   <p className="font-semibold text-base">{st.prompt_caller_language}</p>
-                  <div className="rounded-2xl bg-[var(--cfm-cream)] border border-[var(--cfm-border)] p-3 text-sm">
-                    <span className="text-[11px] font-bold uppercase text-[#8F2815] block mb-0.5">
+                  <div className="rounded-[12px] bg-[var(--cfm-cream)] border border-[var(--cfm-border)] p-3 text-sm">
+                    <span className="text-[11px] font-bold text-[var(--cfm-coral-ink)] block mb-0.5">
                       {memberLangMeta.name}
                     </span>
                     {st.prompt_member_language}
@@ -199,15 +199,15 @@ export default function AssistantPage() {
                         activeMember?.preferred_language || "hi-IN"
                       )
                     }
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--cfm-border)] bg-white py-2 text-xs font-bold cursor-pointer disabled:opacity-60"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-[var(--cfm-border)] bg-white py-2 text-xs font-bold cursor-pointer disabled:opacity-60"
                   >
-                    <Volume2 className={`w-4 h-4 ${playingId === st.id ? "animate-pulse" : ""}`} />
+                    <Volume2 className={`w-4 h-4 ${playingId === st.id ? "animate-pulse motion-reduce:animate-none" : ""}`} />
                     {playingId === st.id ? "Playing..." : "Listen"}
                   </button>
                   {activeMember && (
                     <Link
                       href={`/call/${activeMember.id}`}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--cfm-navy)] text-white px-3.5 py-2 text-xs font-bold"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-[10px] bg-[var(--cfm-navy)] text-white px-3.5 py-2 text-xs font-bold"
                     >
                       <PhoneCall className="w-3.5 h-3.5" />
                       Call

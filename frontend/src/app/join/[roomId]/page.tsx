@@ -209,7 +209,7 @@ function JoinRoomInner() {
         </span>
       </div>
 
-      <div className="rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-6 shadow-sm space-y-4">
+      <div className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-6 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="font-display text-2xl font-bold">Call with {hostName}</h1>
@@ -225,14 +225,14 @@ function JoinRoomInner() {
                 setMuted(next);
                 localStreamRef.current?.getAudioTracks().forEach((t) => (t.enabled = !next));
               }}
-              className="px-4 py-2 rounded-xl border border-[var(--cfm-border)] bg-white text-sm font-bold cursor-pointer inline-flex items-center gap-1.5"
+              className="px-4 py-2 rounded-[10px] border border-[var(--cfm-border)] bg-white text-sm font-bold cursor-pointer inline-flex items-center gap-1.5"
             >
               {muted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
               {muted ? "Muted" : "Mic"}
             </button>
             <Link
               href="/"
-              className="px-4 py-2 rounded-xl bg-[#C93B22] text-white text-sm font-bold inline-flex items-center gap-1.5"
+              className="px-4 py-2 rounded-[10px] bg-[var(--cfm-coral-dark)] text-white text-sm font-bold inline-flex items-center gap-1.5"
             >
               <PhoneOff className="w-4 h-4" />
               Leave
@@ -241,11 +241,11 @@ function JoinRoomInner() {
         </div>
 
         <div>
-          <label className="block text-xs font-bold uppercase mb-1">Your Language</label>
+          <label className="block text-xs font-bold mb-1">Your Language</label>
           <select
             value={myLang}
             onChange={(e) => setMyLang(e.target.value as LanguageCode)}
-            className="w-full rounded-xl border border-[var(--cfm-border)] bg-white px-3 py-2 text-sm font-semibold"
+            className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white px-3 py-2 text-sm font-semibold"
           >
             {LANGUAGES.map((l) => (
               <option key={l.code} value={l.code}>
@@ -256,7 +256,7 @@ function JoinRoomInner() {
         </div>
 
         {statusError && (
-          <div className="rounded-xl bg-[#FDE8E2] text-[#8F2815] px-3 py-2 text-xs font-semibold">
+          <div className="rounded-[10px] bg-[var(--cfm-coral-soft)] text-[var(--cfm-coral-ink)] px-3 py-2 text-xs font-semibold">
             {statusError}
           </div>
         )}
@@ -265,7 +265,7 @@ function JoinRoomInner() {
           {captions.map((c) => (
             <div
               key={c.id}
-              className="rounded-2xl bg-[var(--cfm-cream)] border border-[var(--cfm-border)] p-3.5"
+              className="rounded-[12px] bg-[var(--cfm-cream)] border border-[var(--cfm-border)] p-3.5"
             >
               <div className="flex items-center justify-between text-xs font-bold text-[var(--cfm-navy-muted)]">
                 <span>{c.speakerName}</span>
@@ -295,10 +295,10 @@ function JoinRoomInner() {
           <button
             type="button"
             onClick={toggleMic}
-            className={`px-4 py-2.5 rounded-2xl text-sm font-bold cursor-pointer inline-flex items-center gap-1.5 ${
+            className={`px-4 py-2.5 rounded-[12px] text-sm font-bold cursor-pointer inline-flex items-center gap-1.5 ${
               recording
-                ? "bg-[#C93B22] text-white"
-                : "bg-[var(--cfm-sage-soft)] text-[#1D5E4C]"
+                ? "bg-[var(--cfm-coral-dark)] text-white"
+                : "bg-[var(--cfm-sage-soft)] text-[var(--cfm-sage-ink)]"
             }`}
           >
             <Mic className="w-4 h-4" />
@@ -309,12 +309,12 @@ function JoinRoomInner() {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder="Type message..."
-            className="flex-1 rounded-2xl border border-[var(--cfm-border)] bg-white px-4 py-2.5 text-sm"
+            className="flex-1 rounded-[12px] border border-[var(--cfm-border)] bg-white px-4 py-2.5 text-sm"
           />
           <button
             type="submit"
             disabled={!draft.trim()}
-            className="px-5 py-2.5 rounded-2xl bg-[var(--cfm-coral)] text-white text-sm font-bold cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
+            className="px-5 py-2.5 rounded-[12px] bg-[var(--cfm-coral)] text-white text-sm font-bold cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
           >
             <Send className="w-4 h-4" />
             Send
@@ -329,7 +329,7 @@ export default function JoinCallPage() {
   return (
     <Suspense
       fallback={
-        <div className="h-64 rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] animate-pulse" />
+        <div className="h-64 rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] animate-pulse" />
       }
     >
       <JoinRoomInner />

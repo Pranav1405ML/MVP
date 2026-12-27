@@ -32,11 +32,11 @@ function StartCallInner() {
 
   if (error) {
     return (
-      <div className="max-w-md mx-auto rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-8 text-center space-y-4">
+      <div className="max-w-md mx-auto rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-8 text-center space-y-4">
         <p className="font-bold">{error}</p>
         <Link
           href="/"
-          className="inline-block px-5 py-2.5 rounded-xl bg-[var(--cfm-coral)] text-white font-bold text-sm"
+          className="inline-block px-5 py-2.5 rounded-[10px] bg-[var(--cfm-coral)] text-white font-bold text-sm"
         >
           Back
         </Link>
@@ -45,7 +45,7 @@ function StartCallInner() {
   }
 
   return (
-    <div className="max-w-md mx-auto rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-8 text-center">
+    <div className="max-w-md mx-auto rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-8 text-center">
       <p className="font-display text-xl font-bold animate-pulse">Starting call...</p>
     </div>
   );
@@ -55,7 +55,7 @@ export default function VoiceCallPage() {
   return (
     <Suspense
       fallback={
-        <div className="h-64 rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] animate-pulse" />
+        <div className="h-64 rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] animate-pulse" />
       }
     >
       <StartCallInner />

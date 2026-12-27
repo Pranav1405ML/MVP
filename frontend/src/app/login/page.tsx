@@ -54,9 +54,9 @@ function LoginInner() {
 
   return (
     <div className="max-w-md mx-auto py-6 sm:py-12">
-      <div className="rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-6 sm:p-8 shadow-sm space-y-6">
+      <div className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-6 sm:p-8 shadow-sm space-y-6">
         <div className="text-center space-y-2">
-          <div className="w-12 h-12 mx-auto rounded-2xl bg-[var(--cfm-coral)] text-white flex items-center justify-center">
+          <div className="w-12 h-12 mx-auto rounded-[12px] bg-[var(--cfm-coral)] text-white flex items-center justify-center">
             <HeartHandshake className="w-6 h-6" />
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold">
@@ -70,14 +70,14 @@ function LoginInner() {
         </div>
 
         {/* Mode Switcher */}
-        <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-[var(--cfm-cream)] border border-[var(--cfm-border)]">
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-[12px] bg-[var(--cfm-cream)] border border-[var(--cfm-border)]">
           <button
             type="button"
             onClick={() => {
               setTab("login");
               setError(null);
             }}
-            className={`py-2 rounded-xl text-sm font-bold cursor-pointer transition-colors ${
+            className={`py-2 rounded-[10px] text-sm font-bold cursor-pointer transition-colors ${
               tab === "login"
                 ? "bg-white text-[var(--cfm-navy)] shadow-xs"
                 : "text-[var(--cfm-navy-muted)]"
@@ -91,7 +91,7 @@ function LoginInner() {
               setTab("register");
               setError(null);
             }}
-            className={`py-2 rounded-xl text-sm font-bold cursor-pointer transition-colors ${
+            className={`py-2 rounded-[10px] text-sm font-bold cursor-pointer transition-colors ${
               tab === "register"
                 ? "bg-white text-[var(--cfm-navy)] shadow-xs"
                 : "text-[var(--cfm-navy-muted)]"
@@ -102,7 +102,7 @@ function LoginInner() {
         </div>
 
         {error && (
-          <div className="rounded-2xl bg-[#FDE8E2] border border-[#F3B8A8] text-[#8F2815] px-4 py-3 text-sm font-medium">
+          <div className="rounded-[12px] bg-[var(--cfm-coral-soft)] border border-[var(--cfm-coral-border)] text-[var(--cfm-coral-ink)] px-4 py-3 text-sm font-medium">
             {error}
           </div>
         )}
@@ -110,7 +110,7 @@ function LoginInner() {
         <form onSubmit={handleSubmit} className="space-y-4">
           {tab === "register" && (
             <div>
-              <label className="block text-xs font-bold uppercase mb-1.5" htmlFor="auth-name">
+              <label className="block text-xs font-bold mb-1.5" htmlFor="auth-name">
                 Full Name
               </label>
               <div className="relative">
@@ -122,14 +122,14 @@ function LoginInner() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Your name"
-                  className="w-full rounded-xl border border-[var(--cfm-border)] bg-white pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--cfm-coral)]"
+                  className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--cfm-coral)]"
                 />
               </div>
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-bold uppercase mb-1.5" htmlFor="auth-email">
+            <label className="block text-xs font-bold mb-1.5" htmlFor="auth-email">
               Email Address
             </label>
             <div className="relative">
@@ -141,13 +141,13 @@ function LoginInner() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full rounded-xl border border-[var(--cfm-border)] bg-white pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--cfm-coral)]"
+                className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--cfm-coral)]"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase mb-1.5" htmlFor="auth-phone">
+            <label className="block text-xs font-bold mb-1.5" htmlFor="auth-phone">
               Phone Number
             </label>
             <div className="relative">
@@ -159,13 +159,13 @@ function LoginInner() {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="+91 98765 43210"
-                className="w-full rounded-xl border border-[var(--cfm-border)] bg-white pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--cfm-coral)]"
+                className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--cfm-coral)]"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase mb-1.5" htmlFor="auth-pass">
+            <label className="block text-xs font-bold mb-1.5" htmlFor="auth-pass">
               Password
             </label>
             <div className="relative">
@@ -178,7 +178,7 @@ function LoginInner() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={tab === "register" ? "At least 6 characters" : "Your password"}
-                className="w-full rounded-xl border border-[var(--cfm-border)] bg-white pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--cfm-coral)]"
+                className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--cfm-coral)]"
               />
             </div>
           </div>
@@ -186,7 +186,7 @@ function LoginInner() {
           {tab === "register" && (
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold uppercase mb-1.5" htmlFor="auth-city">
+                <label className="block text-xs font-bold mb-1.5" htmlFor="auth-city">
                   City
                 </label>
                 <input
@@ -195,18 +195,18 @@ function LoginInner() {
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
                   placeholder="Optional"
-                  className="w-full rounded-xl border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--cfm-coral)]"
+                  className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--cfm-coral)]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold uppercase mb-1.5" htmlFor="auth-lang">
+                <label className="block text-xs font-bold mb-1.5" htmlFor="auth-lang">
                   Language
                 </label>
                 <select
                   id="auth-lang"
                   value={language}
                   onChange={(e) => setLanguage(e.target.value as LanguageCode)}
-                  className="w-full rounded-xl border border-[var(--cfm-border)] bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--cfm-coral)]"
+                  className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--cfm-coral)]"
                 >
                   {LANGUAGES.map((l) => (
                     <option key={l.code} value={l.code}>
@@ -221,7 +221,7 @@ function LoginInner() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full py-3 rounded-2xl bg-[var(--cfm-coral)] hover:bg-[#D84C33] text-white font-bold text-sm sm:text-base shadow-sm cursor-pointer disabled:opacity-60"
+            className="w-full py-3 rounded-[12px] bg-[var(--cfm-coral)] hover:bg-[var(--cfm-coral-hover)] text-white font-bold text-sm sm:text-base shadow-sm cursor-pointer disabled:opacity-60"
           >
             {submitting
               ? "Please wait..."
@@ -239,7 +239,7 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="max-w-md mx-auto h-96 rounded-3xl bg-[var(--cfm-paper)] border border-[var(--cfm-border)] animate-pulse" />
+        <div className="max-w-md mx-auto h-96 rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] animate-pulse" />
       }
     >
       <LoginInner />

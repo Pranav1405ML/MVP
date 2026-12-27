@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, Field
 
 
@@ -42,6 +42,8 @@ class UserProfile(BaseModel):
     high_contrast: bool
     voice_assisted_cues: bool
     auto_play_translated_tts: bool
+    show_festival_reminders: bool = True
+    email_notifications: bool = True
     created_at: str
 
 
@@ -59,6 +61,8 @@ class UserSettingsUpdate(BaseModel):
     high_contrast: Optional[bool] = None
     voice_assisted_cues: Optional[bool] = None
     auto_play_translated_tts: Optional[bool] = None
+    show_festival_reminders: Optional[bool] = None
+    email_notifications: Optional[bool] = None
 
 
 class FamilyMemberBase(BaseModel):
@@ -98,6 +102,9 @@ class FamilyMemberUpdate(BaseModel):
 class FamilyMember(FamilyMemberBase):
     id: str
     user_id: str
+    days_since_contact: int = 0
+    checkin_due: bool = False
+    last_checkin_email_at: Optional[str] = None
     created_at: str
     updated_at: str
 
@@ -142,12 +149,37 @@ class Reminder(ReminderBase):
     updated_at: str
 
 
+MemoryType = Literal["general", "recipe", "story", "care_note"]
+
+
+class MemoryMediaItem(BaseModel):
+    id: str
+    filename: str
+    url: str
+    content_type: str
+    media_type: Literal["image", "video", "audio", "document"]
+    size_bytes: int = Field(ge=0)
+
+
+class MemoryReaction(BaseModel):
+    user_id: str
+    user_name: str
+    emoji: str
+
+
+class MemoryReactionRequest(BaseModel):
+    emoji: str = Field(..., min_length=1, max_length=16)
+
+
 class MemoryEntryCreate(BaseModel):
     member_id: str
     title: str = Field(..., min_length=1, max_length=140)
     notes: str = Field(..., min_length=1, max_length=2000)
+    memory_type: MemoryType = "general"
+    structured_data: Dict[str, Any] = Field(default_factory=dict)
     mood: str = Field(default="warm", max_length=40)
     tags: List[str] = Field(default_factory=list)
+    media: List[MemoryMediaItem] = Field(default_factory=list)
     caller_consent: bool = False
     callee_consent: bool = False
     generate_ai_summary: bool = False
@@ -164,11 +196,119 @@ class MemoryEntry(BaseModel):
     notes: str
     ai_summary: Optional[str] = None
     summary_mode: Literal["none", "live", "demo"] = "none"
+    memory_type: MemoryType = "general"
+    structured_data: Dict[str, Any] = Field(default_factory=dict)
     mood: str
     tags: List[str]
+    media: List[MemoryMediaItem] = Field(default_factory=list)
+    shared_user_id: Optional[str] = None
+    shared_by_name: Optional[str] = None
+    shared_with_name: Optional[str] = None
+    reactions: List[MemoryReaction] = Field(default_factory=list)
     caller_consent: bool
     callee_consent: bool
     created_at: str
+
+
+class MemoryLatestResponse(BaseModel):
+    latest: Optional[MemoryEntry] = None
+    throwback: Optional[MemoryEntry] = None
+
+
+class MemoryListenResponse(BaseModel):
+    text_spoken: str
+    language: LanguageCode
+    audio_base64: Optional[str] = None
+    audio_mime_type: Optional[str] = None
+    use_browser_speech_fallback: bool = True
+    mode: Literal["live", "demo"]
+
+
+FamilyEventType = Literal["birthday", "anniversary", "checkup", "festival", "custom"]
+
+
+class FamilyEventCreate(BaseModel):
+    member_id: Optional[str] = None
+    title: str = Field(..., min_length=1, max_length=140)
+    event_date: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
+    event_type: FamilyEventType = "custom"
+    recurring_yearly: bool = True
+
+
+class FamilyEvent(FamilyEventCreate):
+    id: str
+    user_id: str
+    member_name: Optional[str] = None
+    created_at: str
+
+
+class CalendarItem(BaseModel):
+    id: str
+    date: str
+    kind: Literal["reminder", "completed_call", "event", "festival"]
+    title: str
+    subtitle: str = ""
+    member_id: Optional[str] = None
+    member_name: Optional[str] = None
+    status: str = ""
+    event_type: Optional[str] = None
+    is_soon: bool = False
+
+
+class CalendarResponse(BaseModel):
+    month: str
+    show_festivals: bool
+    items: List[CalendarItem]
+    upcoming_events: List[CalendarItem]
+
+
+class VoicePostcardCreate(BaseModel):
+    member_id: str
+    reminder_id: Optional[str] = None
+    text: str = Field(..., min_length=1, max_length=600)
+    source_language: Optional[LanguageCode] = None
+
+
+class VoicePostcard(BaseModel):
+    id: str
+    sender_user_id: str
+    sender_name: str
+    recipient_user_id: Optional[str] = None
+    member_id: str
+    reminder_id: Optional[str] = None
+    original_text: str
+    translated_text: str
+    source_language: LanguageCode
+    target_language: LanguageCode
+    audio_base64: Optional[str] = None
+    audio_mime_type: Optional[str] = None
+    use_browser_speech_fallback: bool = True
+    mode: Literal["live", "demo"]
+    is_read: bool
+    created_at: str
+
+
+class EmailSendResult(BaseModel):
+    sent: bool
+    mode: Literal["live", "unconfigured", "skipped", "error"]
+    recipient: str
+    note: str
+
+
+class CheckInMemberStatus(BaseModel):
+    member_id: str
+    name: str
+    relationship: str
+    days_since_contact: int
+    check_in_frequency_days: int
+    reminder_created: bool = False
+
+
+class CheckInRunResult(BaseModel):
+    checked_members: int
+    due_members: List[CheckInMemberStatus]
+    reminders_created: int
+    email_result: Optional[EmailSendResult] = None
 
 
 class TranslateRequest(BaseModel):
@@ -273,6 +413,9 @@ class AssistantSummarizeResponse(BaseModel):
 CallSessionStatus = Literal["ringing", "accepted", "declined", "ended"]
 
 
+ListenMode = Literal["translated", "original"]
+
+
 class CallStartRequest(BaseModel):
     member_id: str
 
@@ -288,6 +431,8 @@ class CallSession(BaseModel):
     callee_name: str
     callee_language: LanguageCode
     callee_registered: bool = False
+    caller_listen_mode: ListenMode = "translated"
+    callee_listen_mode: ListenMode = "translated"
     status: CallSessionStatus
     created_at: str
     updated_at: str
@@ -297,8 +442,13 @@ class CallLanguageUpdate(BaseModel):
     language: LanguageCode
 
 
+class CallListenModeUpdate(BaseModel):
+    listen_mode: ListenMode
+
+
 class CallTurnSubmitRequest(BaseModel):
-    text: str = Field(..., min_length=1, max_length=1500)
+    text: str = Field(default="", max_length=1500)
+    attachments: List[MemoryMediaItem] = Field(default_factory=list)
     source_language: Optional[LanguageCode] = None
     target_language: Optional[LanguageCode] = None
 
@@ -316,9 +466,27 @@ class CallTurnEvent(BaseModel):
     audio_mime_type: Optional[str] = None
     use_browser_speech_fallback: bool = True
     mode: Literal["live", "demo"]
+    attachments: List[MemoryMediaItem] = Field(default_factory=list)
     created_at: str
 
 
 class CallSyncResponse(BaseModel):
     session: CallSession
     turns: List[CallTurnEvent]
+
+
+class CallAudioChunkRequest(BaseModel):
+    audio_base64: str = Field(..., min_length=1, max_length=350000)
+    mime_type: str = Field(default="audio/wav", max_length=64)
+
+
+class CallAudioChunk(BaseModel):
+    seq: int
+    sender_user_id: str
+    audio_base64: str
+    mime_type: str
+
+
+class CallAudioPollResponse(BaseModel):
+    latest_seq: int
+    chunks: List[CallAudioChunk]

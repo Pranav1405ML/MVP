@@ -16,6 +16,7 @@ from ..auth import (
 from ..config import Settings, get_settings
 from ..database import get_connection, new_id, utc_now_iso
 from ..models import AuthResponse, LoginRequest, RegisterRequest, UserProfile
+from ..services.email import send_welcome_email
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -81,6 +82,7 @@ def register(
         user = row_to_user_profile(row)
 
     token = create_access_token(user.id, settings)
+    send_welcome_email(user.email, user.name, settings)
     return AuthResponse(access_token=token, user=user)
 
 
@@ -108,6 +110,7 @@ def login(
         user = row_to_user_profile(row)
 
     token = create_access_token(user.id, settings)
+    send_welcome_email(user.email, user.name, settings)
     return AuthResponse(access_token=token, user=user)
 
 
