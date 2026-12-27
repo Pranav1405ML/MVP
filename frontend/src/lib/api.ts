@@ -42,9 +42,21 @@ export function getWsBase(): string {
   if (process.env.NEXT_PUBLIC_WS_URL) {
     return process.env.NEXT_PUBLIC_WS_URL.replace(/\/$/, "");
   }
+  if (process.env.NEXT_PUBLIC_API_URL) {
+    return process.env.NEXT_PUBLIC_API_URL.replace(/\/$/, "").replace(
+      /^http/i,
+      "ws"
+    );
+  }
   if (typeof window !== "undefined") {
     const proto = window.location.protocol === "https:" ? "wss" : "ws";
-    return `${proto}://${window.location.hostname}:8000`;
+    const isLocalHost =
+      window.location.port === "3000" ||
+      window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1";
+    return isLocalHost
+      ? `${proto}://${window.location.hostname}:8000`
+      : `${proto}://${window.location.host}`;
   }
   return "ws://localhost:8000";
 }

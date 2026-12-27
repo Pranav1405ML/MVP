@@ -14,15 +14,22 @@ function getLocalDevOrigins(): string[] {
   return Array.from(origins);
 }
 
+const rawBackendUrl =
+  process.env.BACKEND_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  (process.env.NODE_ENV === "development" ? "http://127.0.0.1:8000" : "");
+const backendUrl = rawBackendUrl.replace(/\/$/, "");
+
 const nextConfig: NextConfig = {
   allowedDevOrigins: getLocalDevOrigins(),
   cacheComponents: true,
   partialPrefetching: true,
   async rewrites() {
+    if (!backendUrl) return [];
     return [
       {
         source: "/api/:path*",
-        destination: "http://127.0.0.1:8000/api/:path*",
+        destination: `${backendUrl}/api/:path*`,
       },
     ];
   },

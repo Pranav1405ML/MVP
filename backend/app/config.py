@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     backend_port: int = 8000
     database_path: str = str(ROOT_DIR / "backend" / "data" / "call_family_more.db")
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    cors_origin_regex: str = r"https://.*\.vercel\.app"
     auth_secret: str = "cfm-local-dev-secret-change-in-env"
 
     sarvam_api_key: str = ""
