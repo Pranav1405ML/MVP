@@ -11,23 +11,34 @@ import {
   Heart,
   MessageSquareHeart,
   Mic,
+  MicOff,
   Paperclip,
   PhoneOff,
+  Radio,
   Send,
   ShieldCheck,
   Sparkles,
   Volume2,
   X,
 } from "lucide-react";
-import { api, resolveMediaUrl } from "@/lib/api";
+import { api, getWsBase, resolveMediaUrl } from "@/lib/api";
 import { LANGUAGES, getLanguageMeta } from "@/lib/languages";
-import { playBase64AudioOrBrowser, speakWithBrowser } from "@/lib/speech";
+import {
+  ContinuousAudioPlayer,
+  RealtimeVoiceCapturer,
+} from "@/lib/realtimeVoice";
+import {
+  playBase64AudioOrBrowser,
+  speakWithBrowser,
+  stopAllSpeechPlayback,
+} from "@/lib/speech";
 import {
   CallSession,
   CallTurnEvent,
   ConversationStarter,
   FamilyMember,
   LanguageCode,
+  ListenMode,
   MemoryEntry,
   MemoryMediaItem,
   MemoryType,
@@ -48,7 +59,23 @@ export function LiveCallRoom({ callId }: { callId: string }) {
   const [pendingAttachments, setPendingAttachments] = useState<MemoryMediaItem[]>([]);
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const [sending, setSending] = useState(false);
-  const [recording, setRecording] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [listenMode, setListenMode] = useState<"translated" | "original">("translated");
+  const [micStatus, setMicStatus] = useState<
+    "connecting" | "listening" | "muted" | "blocked" | "unsupported"
+  >("connecting");
+  const [micRetryNonce, setMicRetryNonce] = useState(0);
+  const [speaking, setSpeaking] = useState(false);
+  const [translatingVoice, setTranslatingVoice] = useState(false);
+  const [rtcStatus, setRtcStatus] = useState<
+    "idle" | "waiting" | "connecting" | "connected" | "failed"
+  >("idle");
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
+  const [partnerVoiceState, setPartnerVoiceState] = useState<{
+    muted?: boolean;
+    listenMode?: "translated" | "original";
+    speaking?: boolean;
+  } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const [starters, setStarters] = useState<ConversationStarter[]>([]);
@@ -73,9 +100,38 @@ export function LiveCallRoom({ callId }: { callId: string }) {
 
   const lastSeqRef = useRef(0);
   const allTurnsRef = useRef<CallTurnEvent[]>([]);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const audioChunksRef = useRef<Blob[]>([]);
   const shownConsentRef = useRef(false);
+
+  const mutedRef = useRef(false);
+  const listenModeRef = useRef<ListenMode>("translated");
+  const partnerListenModeRef = useRef<ListenMode>("translated");
+  const speakingRef = useRef(false);
+  const rtcStatusRef = useRef<"idle" | "waiting" | "connecting" | "connected" | "failed">("idle");
+  const myLangRef = useRef<LanguageCode>("en-IN");
+  const partnerLangRef = useRef<LanguageCode>("hi-IN");
+  const sessionRef = useRef<CallSession | null>(null);
+
+  const wsRef = useRef<WebSocket | null>(null);
+  const pcRef = useRef<RTCPeerConnection | null>(null);
+  const localStreamRef = useRef<MediaStream | null>(null);
+  const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
+  const capturerRef = useRef<RealtimeVoiceCapturer | null>(null);
+  const rawPlayerRef = useRef<ContinuousAudioPlayer | null>(null);
+  const lastAudioSeqRef = useRef(0);
+  const rawUploadInFlightRef = useRef(false);
+  const meterBarRef = useRef<HTMLDivElement | null>(null);
+  const pendingIceRef = useRef<RTCIceCandidateInit[]>([]);
+
+  const utteranceQueueRef = useRef<Blob[]>([]);
+  const sttWorkerActiveRef = useRef(false);
+  const ttsQueueRef = useRef<CallTurnEvent[]>([]);
+  const ttsWorkerActiveRef = useRef(false);
+  const syncNowRef = useRef<(() => Promise<void>) | null>(null);
+  const enqueueUtteranceRef = useRef<(wavBlob: Blob) => void>(() => {});
+  const seenTurnSeqsRef = useRef<Set<number>>(new Set());
+  const syncInFlightRef = useRef(false);
+  const syncQueuedRef = useRef(false);
+  const lastSentTranscriptRef = useRef<{ text: string; at: number } | null>(null);
 
   const isCaller = Boolean(user && session && session.caller_user_id === user.id);
   const partnerName = session
@@ -93,6 +149,144 @@ export function LiveCallRoom({ callId }: { callId: string }) {
       ? session.callee_language
       : session.caller_language
     : "hi-IN";
+
+  const sendWsPayload = (payload: Record<string, unknown>) => {
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(payload));
+    }
+  };
+
+  const drainTtsQueue = async () => {
+    if (ttsWorkerActiveRef.current) return;
+    ttsWorkerActiveRef.current = true;
+    try {
+      while (ttsQueueRef.current.length > 0) {
+        if (listenModeRef.current !== "translated") {
+          ttsQueueRef.current = [];
+          break;
+        }
+        const turn = ttsQueueRef.current.shift();
+        if (!turn) continue;
+        capturerRef.current?.setPaused(true);
+        await playBase64AudioOrBrowser({
+          audioBase64: turn.audio_base64,
+          mimeType: turn.audio_mime_type,
+          text: turn.translated_text,
+          language: turn.target_language,
+          useBrowserFallback: turn.use_browser_speech_fallback,
+          waitForEnd: true,
+        });
+      }
+    } finally {
+      // Short guard delay so speaker tail does not re-trigger VAD
+      await new Promise((r) => setTimeout(r, 220));
+      capturerRef.current?.setPaused(false);
+      ttsWorkerActiveRef.current = false;
+    }
+  };
+
+  const enqueueUtterance = (wavBlob: Blob) => {
+    if (partnerListenModeRef.current !== "translated") return;
+    if (utteranceQueueRef.current.length >= 5) {
+      utteranceQueueRef.current.shift();
+    }
+    utteranceQueueRef.current.push(wavBlob);
+
+    const drainStt = async () => {
+      if (sttWorkerActiveRef.current) return;
+      sttWorkerActiveRef.current = true;
+      setTranslatingVoice(true);
+      try {
+        while (utteranceQueueRef.current.length > 0) {
+          const currentSession = sessionRef.current;
+          if (
+            !currentSession ||
+            currentSession.status !== "accepted" ||
+            partnerListenModeRef.current !== "translated"
+          ) {
+            utteranceQueueRef.current = [];
+            break;
+          }
+          const blob = utteranceQueueRef.current.shift();
+          if (!blob) continue;
+          try {
+            const stt = await api.speechToText(blob, myLangRef.current);
+            if (partnerListenModeRef.current !== "translated") {
+              utteranceQueueRef.current = [];
+              break;
+            }
+            const cleaned = (stt.transcript || "").trim();
+            const normalized = cleaned
+              .toLowerCase()
+              .replace(/[.,!?;:'"()\-–—\s]+/g, " ")
+              .trim();
+            if (!normalized) continue;
+            const prevSent = lastSentTranscriptRef.current;
+            if (
+              prevSent &&
+              prevSent.text === normalized &&
+              Date.now() - prevSent.at < 9000
+            ) {
+              continue;
+            }
+            lastSentTranscriptRef.current = { text: normalized, at: Date.now() };
+            const sentTurn = await api.sendCallTurn(currentSession.id, {
+              text: cleaned,
+              attachments: [],
+              source_language: myLangRef.current,
+              target_language: partnerLangRef.current,
+            });
+            // Guard against distant speaker TTS echoing back into our mic
+            const guardMs = Math.min(
+              5500,
+              Math.max(2500, (sentTurn.translated_text?.length || 20) * 85 + 1200)
+            );
+            capturerRef.current?.setEchoGuard(guardMs);
+            sendWsPayload({ type: "turn-added" });
+            await syncNowRef.current?.();
+          } catch (err) {
+            setActionError(
+              err instanceof Error ? err.message : "Voice transcription failed."
+            );
+          }
+        }
+      } finally {
+        sttWorkerActiveRef.current = false;
+        setTranslatingVoice(false);
+      }
+    };
+
+    void drainStt();
+  };
+
+  const partnerListenMode: ListenMode =
+    partnerVoiceState?.listenMode ??
+    (session
+      ? isCaller
+        ? session.callee_listen_mode
+        : session.caller_listen_mode
+      : "translated");
+
+  useEffect(() => {
+    myLangRef.current = myLang;
+    partnerLangRef.current = partnerLang;
+    sessionRef.current = session;
+    partnerListenModeRef.current = partnerListenMode;
+    enqueueUtteranceRef.current = enqueueUtterance;
+  });
+
+  useEffect(() => {
+    const isAccepted = session?.status === "accepted";
+    const shouldTranslate = isAccepted && partnerListenMode === "translated";
+    const shouldRelayRaw =
+      isAccepted && partnerListenMode === "original" && rtcStatus !== "connected";
+    capturerRef.current?.setVadEnabled(shouldTranslate);
+    capturerRef.current?.setRawStreaming(shouldRelayRaw);
+    if (!shouldTranslate) {
+      utteranceQueueRef.current = [];
+    }
+  }, [session?.status, partnerListenMode, rtcStatus]);
 
   const memoryTargetMemberId = isCaller
     ? session?.member_id || null
@@ -112,12 +306,17 @@ export function LiveCallRoom({ callId }: { callId: string }) {
     return list;
   }, [turns]);
 
-  // Poll call state + incoming translated turns & attachments every 700ms
+  // Poll call state + incoming translated turns & attachments (also triggered instantly via WS)
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
 
     const sync = async () => {
+      if (syncInFlightRef.current) {
+        syncQueuedRef.current = true;
+        return;
+      }
+      syncInFlightRef.current = true;
       try {
         const res = await api.syncCall(callId, lastSeqRef.current);
         if (cancelled) return;
@@ -125,22 +324,31 @@ export function LiveCallRoom({ callId }: { callId: string }) {
         setLoadError(null);
 
         if (res.turns.length > 0) {
-          lastSeqRef.current = res.turns[res.turns.length - 1].seq;
-          allTurnsRef.current = [...allTurnsRef.current, ...res.turns];
-          setTurns(allTurnsRef.current);
-
-          const incomingSpoken = res.turns.filter(
-            (t) => t.sender_user_id !== user.id && Boolean(t.translated_text.trim())
+          const freshTurns = res.turns.filter(
+            (t) => !seenTurnSeqsRef.current.has(t.seq)
           );
-          const latestIncoming = incomingSpoken[incomingSpoken.length - 1];
-          if (latestIncoming && user.auto_play_translated_tts !== false) {
-            await playBase64AudioOrBrowser({
-              audioBase64: latestIncoming.audio_base64,
-              mimeType: latestIncoming.audio_mime_type,
-              text: latestIncoming.translated_text,
-              language: latestIncoming.target_language,
-              useBrowserFallback: latestIncoming.use_browser_speech_fallback,
-            });
+          for (const t of res.turns) {
+            seenTurnSeqsRef.current.add(t.seq);
+            if (t.seq > lastSeqRef.current) {
+              lastSeqRef.current = t.seq;
+            }
+          }
+          if (freshTurns.length > 0) {
+            allTurnsRef.current = [...allTurnsRef.current, ...freshTurns];
+            setTurns(allTurnsRef.current);
+
+            const incomingSpoken = freshTurns.filter(
+              (t) =>
+                t.sender_user_id !== user.id && Boolean(t.translated_text.trim())
+            );
+            if (
+              incomingSpoken.length > 0 &&
+              listenModeRef.current === "translated" &&
+              user.auto_play_translated_tts !== false
+            ) {
+              ttsQueueRef.current.push(...incomingSpoken);
+              void drainTtsQueue();
+            }
           }
         }
 
@@ -172,16 +380,353 @@ export function LiveCallRoom({ callId }: { callId: string }) {
         if (!cancelled) {
           setLoadError(err instanceof Error ? err.message : "Could not load call.");
         }
+      } finally {
+        syncInFlightRef.current = false;
+        if (syncQueuedRef.current && !cancelled) {
+          syncQueuedRef.current = false;
+          void sync();
+        }
       }
     };
 
+    syncNowRef.current = sync;
     sync();
     const interval = setInterval(sync, 700);
     return () => {
       cancelled = true;
+      syncNowRef.current = null;
       clearInterval(interval);
     };
   }, [callId, user]);
+
+  // Continuous mic capture (VAD) + WebRTC live original audio over /ws/call/{room_id}
+  const activeSessionId = session?.id;
+  const activeRoomId = session?.room_id;
+  const activeStatus = session?.status;
+
+  useEffect(() => {
+    if (!user || !activeSessionId || !activeRoomId || activeStatus !== "accepted") {
+      return;
+    }
+
+    let closed = false;
+    pendingIceRef.current = [];
+
+    const pc = new RTCPeerConnection({
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" },
+      ],
+    });
+    pcRef.current = pc;
+
+    const ws = new WebSocket(`${getWsBase()}/ws/call/${encodeURIComponent(activeRoomId)}`);
+    wsRef.current = ws;
+
+    const flushPendingIce = async () => {
+      while (pendingIceRef.current.length > 0 && pc.remoteDescription) {
+        const cand = pendingIceRef.current.shift();
+        if (cand) {
+          await pc.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
+        }
+      }
+    };
+
+    pc.onicecandidate = (ev) => {
+      if (ev.candidate && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "ice-candidate", candidate: ev.candidate }));
+      }
+    };
+
+    pc.ontrack = (ev) => {
+      const audioEl = remoteAudioRef.current;
+      if (!audioEl) return;
+      const remoteStream = ev.streams[0] || new MediaStream([ev.track]);
+      audioEl.srcObject = remoteStream;
+      audioEl.muted = listenModeRef.current !== "original";
+      audioEl.play().catch(() => {
+        if (listenModeRef.current === "original") {
+          setAutoplayBlocked(true);
+        }
+      });
+    };
+
+    pc.oniceconnectionstatechange = () => {
+      if (closed) return;
+      const st = pc.iceConnectionState;
+      if (st === "connected" || st === "completed") {
+        rtcStatusRef.current = "connected";
+        setRtcStatus("connected");
+        capturerRef.current?.setRawStreaming(false);
+        rawPlayerRef.current?.setMuted(true);
+      } else if (st === "checking" || st === "disconnected") {
+        rtcStatusRef.current = "connecting";
+        setRtcStatus("connecting");
+        capturerRef.current?.setRawStreaming(true);
+        rawPlayerRef.current?.setMuted(listenModeRef.current !== "original");
+      } else if (st === "failed") {
+        rtcStatusRef.current = "failed";
+        setRtcStatus("failed");
+        capturerRef.current?.setRawStreaming(true);
+        rawPlayerRef.current?.setMuted(listenModeRef.current !== "original");
+        if (isCaller && ws.readyState === WebSocket.OPEN) {
+          pc.createOffer({ iceRestart: true })
+            .then((offer) => pc.setLocalDescription(offer).then(() => offer))
+            .then((offer) => {
+              if (!closed && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ type: "offer", offer }));
+              }
+            })
+            .catch(() => {});
+        }
+      }
+    };
+
+    const rawPlayer = new ContinuousAudioPlayer();
+    rawPlayer.setMuted(listenModeRef.current !== "original");
+    rawPlayerRef.current = rawPlayer;
+
+    const initMic = async () => {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setMicStatus("unsupported");
+        pc.addTransceiver("audio", { direction: "recvonly" });
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        });
+        if (closed) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        localStreamRef.current = stream;
+        stream.getAudioTracks().forEach((track) => {
+          track.enabled = !mutedRef.current;
+          pc.addTrack(track, stream);
+        });
+
+        const capturer = new RealtimeVoiceCapturer({
+          stream,
+          onUtterance: (wavBlob) => {
+            if (!closed) enqueueUtteranceRef.current(wavBlob);
+          },
+          onRawChunk: (wavBase64) => {
+            if (
+              closed ||
+              rtcStatusRef.current === "connected" ||
+              partnerListenModeRef.current !== "original"
+            ) {
+              return;
+            }
+            const currentSession = sessionRef.current;
+            if (
+              !currentSession ||
+              currentSession.status !== "accepted" ||
+              rawUploadInFlightRef.current
+            ) {
+              return;
+            }
+            rawUploadInFlightRef.current = true;
+            api
+              .pushCallAudio(currentSession.id, wavBase64, "audio/wav")
+              .catch(() => {})
+              .finally(() => {
+                rawUploadInFlightRef.current = false;
+              });
+          },
+          onLevel: (level) => {
+            if (meterBarRef.current) {
+              meterBarRef.current.style.transform = `scaleX(${Math.max(0.06, level)})`;
+            }
+          },
+          onSpeakingChange: (nextSpeaking) => {
+            speakingRef.current = nextSpeaking;
+            setSpeaking(nextSpeaking);
+            if (ws.readyState === WebSocket.OPEN) {
+              ws.send(
+                JSON.stringify({
+                  type: "voice-state",
+                  muted: mutedRef.current,
+                  listenMode: listenModeRef.current,
+                  speaking: nextSpeaking,
+                })
+              );
+            }
+          },
+        });
+        capturer.setMuted(mutedRef.current);
+        capturer.setVadEnabled(partnerListenModeRef.current === "translated");
+        capturer.setRawStreaming(
+          partnerListenModeRef.current === "original" &&
+            rtcStatusRef.current !== "connected"
+        );
+        capturer.start();
+        capturerRef.current = capturer;
+        setMicStatus(mutedRef.current ? "muted" : "listening");
+      } catch {
+        if (!closed) {
+          setMicStatus("blocked");
+          pc.addTransceiver("audio", { direction: "recvonly" });
+        }
+      }
+    };
+
+    const mediaReadyPromise = initMic();
+
+    const createAndSendOffer = async () => {
+      await mediaReadyPromise;
+      if (closed || ws.readyState !== WebSocket.OPEN) return;
+      rtcStatusRef.current = "connecting";
+      setRtcStatus("connecting");
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      ws.send(JSON.stringify({ type: "offer", offer }));
+    };
+
+    ws.onopen = () => {
+      if (!closed) {
+        rtcStatusRef.current = "waiting";
+        setRtcStatus("waiting");
+      }
+      ws.send(
+        JSON.stringify({
+          type: "voice-state",
+          muted: mutedRef.current,
+          listenMode: listenModeRef.current,
+          speaking: speakingRef.current,
+        })
+      );
+    };
+
+    ws.onmessage = async (ev) => {
+      if (closed) return;
+      try {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === "room-ready") {
+          if ((msg.peer_count || 1) >= 2 && isCaller) {
+            await createAndSendOffer();
+          }
+        } else if (msg.type === "peer-joined") {
+          ws.send(
+            JSON.stringify({
+              type: "voice-state",
+              muted: mutedRef.current,
+              listenMode: listenModeRef.current,
+              speaking: speakingRef.current,
+            })
+          );
+          if (isCaller) {
+            await createAndSendOffer();
+          }
+        } else if (msg.type === "peer-left") {
+          setPartnerVoiceState(null);
+          setRtcStatus("waiting");
+        } else if (msg.type === "offer") {
+          await mediaReadyPromise;
+          if (closed) return;
+          setRtcStatus("connecting");
+          await pc.setRemoteDescription(new RTCSessionDescription(msg.offer));
+          await flushPendingIce();
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "answer", answer }));
+          }
+        } else if (msg.type === "answer") {
+          await pc.setRemoteDescription(new RTCSessionDescription(msg.answer));
+          await flushPendingIce();
+        } else if (msg.type === "ice-candidate" && msg.candidate) {
+          if (pc.remoteDescription) {
+            await pc.addIceCandidate(new RTCIceCandidate(msg.candidate)).catch(() => {});
+          } else {
+            pendingIceRef.current.push(msg.candidate);
+          }
+        } else if (msg.type === "voice-state") {
+          setPartnerVoiceState({
+            muted: Boolean(msg.muted),
+            listenMode: msg.listenMode === "original" ? "original" : "translated",
+            speaking: Boolean(msg.speaking),
+          });
+        } else if (msg.type === "turn-added") {
+          void syncNowRef.current?.();
+        }
+      } catch {
+        // ignore transient signaling parse/state errors
+      }
+    };
+
+    return () => {
+      closed = true;
+      stopAllSpeechPlayback();
+      ttsQueueRef.current = [];
+      utteranceQueueRef.current = [];
+      rawPlayerRef.current?.stop();
+      rawPlayerRef.current = null;
+      capturerRef.current?.stop();
+      capturerRef.current = null;
+      localStreamRef.current?.getTracks().forEach((t) => t.stop());
+      localStreamRef.current = null;
+      pc.close();
+      pcRef.current = null;
+      ws.close();
+      wsRef.current = null;
+      rtcStatusRef.current = "idle";
+      setRtcStatus("idle");
+      setSpeaking(false);
+    };
+  }, [user, activeSessionId, activeRoomId, activeStatus, isCaller, micRetryNonce]);
+
+  // Continuous Original Voice HTTP relay receiver when WebRTC direct P2P is not connected
+  useEffect(() => {
+    if (
+      !user ||
+      !activeSessionId ||
+      activeStatus !== "accepted" ||
+      listenMode !== "original" ||
+      rtcStatus === "connected"
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    let inFlight = false;
+    const player = rawPlayerRef.current;
+    player?.setMuted(false);
+
+    const pollAudio = async () => {
+      if (cancelled || inFlight || rtcStatusRef.current === "connected") return;
+      inFlight = true;
+      try {
+        const res = await api.pullCallAudio(
+          activeSessionId,
+          lastAudioSeqRef.current
+        );
+        if (cancelled) return;
+        if (res.latest_seq > lastAudioSeqRef.current) {
+          lastAudioSeqRef.current = res.latest_seq;
+        }
+        for (const chunk of res.chunks) {
+          await rawPlayerRef.current?.enqueueBase64Wav(chunk.audio_base64);
+        }
+      } catch {
+        // ignore transient relay errors
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    void pollAudio();
+    const timer = setInterval(pollAudio, 260);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [user, activeSessionId, activeStatus, listenMode, rtcStatus]);
 
   // Call duration timer once accepted
   useEffect(() => {
@@ -245,6 +790,8 @@ export function LiveCallRoom({ callId }: { callId: string }) {
         source_language: myLang,
         target_language: partnerLang,
       });
+      sendWsPayload({ type: "turn-added" });
+      await syncNowRef.current?.();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Failed to send message.");
     } finally {
@@ -289,39 +836,84 @@ export function LiveCallRoom({ callId }: { callId: string }) {
     setShowConsentModal(true);
   };
 
-  const toggleMic = async () => {
-    if (recording) {
-      mediaRecorderRef.current?.stop();
-      setRecording(false);
-      return;
+  const toggleMute = () => {
+    const nextMuted = !mutedRef.current;
+    mutedRef.current = nextMuted;
+    setMuted(nextMuted);
+    capturerRef.current?.resume();
+    capturerRef.current?.setMuted(nextMuted);
+    localStreamRef.current?.getAudioTracks().forEach((track) => {
+      track.enabled = !nextMuted;
+    });
+    if (localStreamRef.current) {
+      setMicStatus(nextMuted ? "muted" : "listening");
     }
-    setActionError(null);
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
-      audioChunksRef.current = [];
-      recorder.ondataavailable = (ev) => {
-        if (ev.data.size > 0) audioChunksRef.current.push(ev.data);
-      };
-      recorder.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(audioChunksRef.current, { type: "audio/webm" });
-        try {
-          const stt = await api.speechToText(blob, myLang);
-          if (!stt.transcript) {
-            setActionError("No speech detected.");
-            return;
-          }
-          await sendMessage(stt.transcript);
-        } catch (err) {
-          setActionError(err instanceof Error ? err.message : "Speech recognition failed.");
+    sendWsPayload({
+      type: "voice-state",
+      muted: nextMuted,
+      listenMode: listenModeRef.current,
+      speaking: false,
+    });
+  };
+
+  const handleListenModeChange = (nextMode: ListenMode) => {
+    listenModeRef.current = nextMode;
+    setListenMode(nextMode);
+    capturerRef.current?.resume();
+    if (nextMode === "original") {
+      ttsQueueRef.current = [];
+      stopAllSpeechPlayback();
+      capturerRef.current?.setPaused(false);
+      rawPlayerRef.current?.setMuted(rtcStatusRef.current === "connected");
+      void rawPlayerRef.current?.resume().then((ok) => {
+        if (!ok && rtcStatusRef.current !== "connected") {
+          setAutoplayBlocked(true);
         }
-      };
-      mediaRecorderRef.current = recorder;
-      recorder.start();
-      setRecording(true);
-    } catch {
-      setActionError("Microphone unavailable on this browser.");
+      });
+    } else {
+      rawPlayerRef.current?.setMuted(true);
+    }
+    const audioEl = remoteAudioRef.current;
+    if (audioEl) {
+      audioEl.muted = nextMode !== "original";
+      if (nextMode === "original") {
+        audioEl
+          .play()
+          .then(() => setAutoplayBlocked(false))
+          .catch(() => setAutoplayBlocked(true));
+      } else {
+        setAutoplayBlocked(false);
+      }
+    }
+    sendWsPayload({
+      type: "voice-state",
+      muted: mutedRef.current,
+      listenMode: nextMode,
+      speaking: speakingRef.current,
+    });
+    if (session) {
+      api
+        .updateCallListenMode(session.id, nextMode)
+        .then((updated) => {
+          setSession(updated);
+          sendWsPayload({ type: "turn-added" });
+        })
+        .catch(() => {});
+    }
+  };
+
+  const handleEnableAudioPlayback = () => {
+    capturerRef.current?.resume();
+    void rawPlayerRef.current?.resume().then((ok) => {
+      if (ok) setAutoplayBlocked(false);
+    });
+    const audioEl = remoteAudioRef.current;
+    if (audioEl) {
+      audioEl.muted = listenModeRef.current !== "original";
+      audioEl
+        .play()
+        .then(() => setAutoplayBlocked(false))
+        .catch(() => {});
     }
   };
 
@@ -498,6 +1090,12 @@ export function LiveCallRoom({ callId }: { callId: string }) {
       {/* Active Connected 2-Person Call */}
       {session.status === "accepted" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <audio
+            ref={remoteAudioRef}
+            autoPlay
+            playsInline
+            className="w-0 h-0 opacity-0 pointer-events-none"
+          />
           <section className="lg:col-span-7 space-y-4">
             <div className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -514,14 +1112,152 @@ export function LiveCallRoom({ callId }: { callId: string }) {
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleEndCall}
-                  className="inline-flex items-center gap-1.5 rounded-[12px] bg-[var(--cfm-coral-dark)] hover:bg-[var(--cfm-coral-danger-hover)] text-white font-bold px-5 py-2.5 text-sm cursor-pointer"
-                >
-                  <PhoneOff className="w-4 h-4" />
-                  End Call
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={toggleMute}
+                    disabled={micStatus === "unsupported" || micStatus === "blocked"}
+                    className={`inline-flex items-center gap-1.5 rounded-[12px] font-bold px-4 py-2.5 text-sm cursor-pointer disabled:opacity-50 ${
+                      muted
+                        ? "bg-[var(--cfm-coral-soft)] text-[var(--cfm-coral-ink)] border border-[var(--cfm-coral-tint)]"
+                        : "bg-[var(--cfm-sage-soft)] text-[var(--cfm-sage-ink)] border border-[var(--cfm-sage-border)]"
+                    }`}
+                  >
+                    {muted ? (
+                      <>
+                        <MicOff className="w-4 h-4" />
+                        Unmute
+                      </>
+                    ) : (
+                      <>
+                        <Mic className="w-4 h-4" />
+                        Mute
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleEndCall}
+                    className="inline-flex items-center gap-1.5 rounded-[12px] bg-[var(--cfm-coral-dark)] hover:bg-[var(--cfm-coral-danger-hover)] text-white font-bold px-5 py-2.5 text-sm cursor-pointer"
+                  >
+                    <PhoneOff className="w-4 h-4" />
+                    End Call
+                  </button>
+                </div>
+              </div>
+
+              {/* Continuous Audio Mode Toggle: Translated Voice vs Original Voice (No Filter) */}
+              <div className="rounded-[12px] bg-[var(--cfm-cream)] border border-[var(--cfm-border)] p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[var(--cfm-navy-muted)]">
+                    How you listen to {partnerName}
+                  </span>
+                  <span className="text-[11px] font-semibold text-[var(--cfm-navy-muted)]">
+                    {rtcStatus === "connected"
+                      ? "Direct live audio"
+                      : listenMode === "original"
+                        ? "Live audio relay active"
+                        : rtcStatus === "connecting"
+                          ? "Connecting direct audio..."
+                          : "Live audio ready"}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5 bg-white p-1 rounded-[10px] border border-[var(--cfm-border)]">
+                  <button
+                    type="button"
+                    onClick={() => handleListenModeChange("translated")}
+                    className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-[8px] text-xs font-bold cursor-pointer transition-colors ${
+                      listenMode === "translated"
+                        ? "bg-[var(--cfm-coral)] text-white"
+                        : "text-[var(--cfm-navy-muted)] hover:bg-[var(--cfm-cream)]"
+                    }`}
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    Translated Voice (AI)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleListenModeChange("original")}
+                    className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-[8px] text-xs font-bold cursor-pointer transition-colors ${
+                      listenMode === "original"
+                        ? "bg-[var(--cfm-navy)] text-white"
+                        : "text-[var(--cfm-navy-muted)] hover:bg-[var(--cfm-cream)]"
+                    }`}
+                  >
+                    <Radio className="w-3.5 h-3.5" />
+                    Original Voice (No Filter)
+                  </button>
+                </div>
+
+                {/* Real-time Mic Capture Bar + Partner State */}
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`inline-block w-2 h-2 rounded-full ${
+                        micStatus === "listening"
+                          ? speaking
+                            ? "bg-[var(--cfm-coral)] animate-pulse"
+                            : "bg-[var(--cfm-sage)]"
+                          : "bg-[var(--cfm-navy-muted)]"
+                      }`}
+                    />
+                    <span className="font-semibold text-[var(--cfm-navy)]">
+                      {micStatus === "listening"
+                        ? speaking
+                          ? "Speaking live..."
+                          : "Mic live • Capturing continuously"
+                        : micStatus === "muted"
+                          ? "Mic muted"
+                          : micStatus === "connecting"
+                            ? "Starting microphone..."
+                            : micStatus === "blocked"
+                              ? "Microphone blocked"
+                              : "Mic needs localhost or HTTPS"}
+                    </span>
+                    {micStatus === "listening" && (
+                      <div className="w-16 h-1.5 rounded-full bg-white border border-[var(--cfm-border)] overflow-hidden">
+                        <div
+                          ref={meterBarRef}
+                          className="h-full w-full origin-left bg-[var(--cfm-sage)] transition-transform duration-75"
+                          style={{ transform: "scaleX(0.06)" }}
+                        />
+                      </div>
+                    )}
+                    {micStatus === "blocked" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMicStatus("connecting");
+                          setMicRetryNonce((n) => n + 1);
+                        }}
+                        className="px-2 py-0.5 rounded-[6px] bg-white border border-[var(--cfm-border)] text-[11px] font-bold cursor-pointer"
+                      >
+                        Retry Mic
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {autoplayBlocked && listenMode === "original" && (
+                      <button
+                        type="button"
+                        onClick={handleEnableAudioPlayback}
+                        className="px-2.5 py-0.5 rounded-[6px] bg-[var(--cfm-coral)] text-white text-[11px] font-bold cursor-pointer"
+                      >
+                        Tap to hear live voice
+                      </button>
+                    )}
+                    <span className="text-[11px] text-[var(--cfm-navy-muted)]">
+                      {partnerListenMode === "original"
+                        ? `${partnerName} hears your Original Voice`
+                        : translatingVoice
+                          ? "Translating your voice..."
+                          : `Translating your voice → ${getLanguageMeta(partnerLang).shortTag}`}
+                    </span>
+                  </div>
+                </div>
               </div>
 
               <div>
@@ -583,7 +1319,8 @@ export function LiveCallRoom({ callId }: { callId: string }) {
               <div className="space-y-3 max-h-[340px] overflow-y-auto pr-1">
                 {turns.length === 0 ? (
                   <div className="rounded-[12px] border border-dashed border-[var(--cfm-border)] bg-[var(--cfm-cream)] p-6 text-center text-sm text-[var(--cfm-navy-muted)]">
-                    Tap <strong>Speak</strong>, type, or <strong>Attach</strong> a photo, video, or document.
+                    Just start speaking — your voice is captured live in real time. Or type or{" "}
+                    <strong>Attach</strong> a photo, video, or document.
                   </div>
                 ) : (
                   turns.map((t) => {
@@ -754,15 +1491,26 @@ export function LiveCallRoom({ callId }: { callId: string }) {
               >
                 <button
                   type="button"
-                  onClick={toggleMic}
-                  className={`inline-flex items-center gap-2 px-3.5 py-2.5 rounded-[12px] text-sm font-bold cursor-pointer ${
-                    recording
-                      ? "bg-[var(--cfm-coral-dark)] text-white animate-pulse"
+                  onClick={toggleMute}
+                  disabled={micStatus === "unsupported" || micStatus === "blocked"}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-[12px] text-sm font-bold cursor-pointer disabled:opacity-50 ${
+                    muted
+                      ? "bg-[var(--cfm-coral-soft)] text-[var(--cfm-coral-ink)] border border-[var(--cfm-coral-tint)]"
                       : "bg-[var(--cfm-sage-soft)] text-[var(--cfm-sage-ink)] border border-[var(--cfm-sage-border)]"
                   }`}
+                  title={muted ? "Unmute microphone" : "Mute microphone"}
                 >
-                  <Mic className="w-4 h-4" />
-                  {recording ? "Stop" : "Speak"}
+                  {muted ? (
+                    <>
+                      <MicOff className="w-4 h-4" />
+                      <span className="hidden sm:inline">Muted</span>
+                    </>
+                  ) : (
+                    <>
+                      <Mic className="w-4 h-4" />
+                      <span className="hidden sm:inline">Mic On</span>
+                    </>
+                  )}
                 </button>
 
                 <label

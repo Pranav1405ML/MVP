@@ -5,6 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import List, Optional
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -52,6 +53,18 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     openai_api_key: str = ""
 
+    # Free SMTP Email Delivery (e.g., Gmail App Password on smtp.gmail.com:465 or 587)
+    smtp_host: str = Field(
+        default="smtp.gmail.com",
+        validation_alias=AliasChoices("SMTP_HOST", "SMTP_SERVER"),
+    )
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from_name: str = "Famili"
+    smtp_from_email: str = ""
+    app_base_url: str = ""
+
     @property
     def cors_origin_list(self) -> List[str]:
         origins = [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
@@ -73,6 +86,21 @@ class Settings(BaseSettings):
             or (self.openai_api_key and self.openai_api_key.strip())
             or self.has_sarvam_key
         )
+
+    @property
+    def has_smtp_config(self) -> bool:
+        return bool(
+            self.smtp_host.strip()
+            and self.smtp_user.strip()
+            and self.smtp_password.strip()
+        )
+
+    @property
+    def effective_app_url(self) -> str:
+        if self.app_base_url.strip():
+            return self.app_base_url.strip().rstrip("/")
+        lan_ip = detect_lan_ip()
+        return f"http://{lan_ip}:3000" if lan_ip else "http://localhost:3000"
 
 
 @lru_cache

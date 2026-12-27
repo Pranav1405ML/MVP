@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+from collections import defaultdict, deque
 import json
-from typing import List, Optional
+from typing import Deque, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 
@@ -9,7 +10,11 @@ from ..auth import get_current_user
 from ..config import Settings, get_settings
 from ..database import get_connection, new_id, utc_now_iso
 from ..models import (
+    CallAudioChunk,
+    CallAudioChunkRequest,
+    CallAudioPollResponse,
     CallLanguageUpdate,
+    CallListenModeUpdate,
     CallSession,
     CallStartRequest,
     CallSyncResponse,
@@ -19,6 +24,7 @@ from ..models import (
     MemoryMediaItem,
     UserProfile,
 )
+from ..services.email import send_incoming_call_email
 from ..services.matching import find_matching_user
 from ..services.media import save_uploaded_files
 from ..services.sarvam import synthesize_speech, translate_text
@@ -26,8 +32,15 @@ from .reminders import reset_member_recurring_reminders
 
 router = APIRouter(prefix="/api/calls", tags=["calls"])
 
+# Ephemeral in-memory relay for raw continuous audio when direct WebRTC UDP is unavailable.
+_RAW_AUDIO_CHUNKS: Dict[str, Deque[CallAudioChunk]] = defaultdict(
+    lambda: deque(maxlen=40)
+)
+_RAW_AUDIO_SEQ: Dict[str, int] = defaultdict(int)
+
 
 def _row_to_session(row) -> CallSession:
+    keys = row.keys() if hasattr(row, "keys") else ()
     return CallSession(
         id=row["id"],
         room_id=row["room_id"],
@@ -39,6 +52,16 @@ def _row_to_session(row) -> CallSession:
         callee_name=row["callee_name"],
         callee_language=row["callee_language"],
         callee_registered=bool(row["callee_user_id"]),
+        caller_listen_mode=(
+            row["caller_listen_mode"]
+            if "caller_listen_mode" in keys and row["caller_listen_mode"] in ("translated", "original")
+            else "translated"
+        ),
+        callee_listen_mode=(
+            row["callee_listen_mode"]
+            if "callee_listen_mode" in keys and row["callee_listen_mode"] in ("translated", "original")
+            else "translated"
+        ),
         status=row["status"],
         created_at=row["created_at"],
         updated_at=row["updated_at"],
@@ -81,6 +104,7 @@ def _get_authorized_session(conn, call_id: str, user_id: str):
 def start_call(
     payload: CallStartRequest,
     current_user: UserProfile = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
 ) -> CallSession:
     now = utc_now_iso()
     call_id = new_id("call")
@@ -137,7 +161,18 @@ def start_call(
         row = conn.execute(
             "SELECT * FROM call_sessions WHERE id = ?", (call_id,)
         ).fetchone()
-        return _row_to_session(row)
+        session = _row_to_session(row)
+
+    if matched_user and matched_user.get("email") and matched_user.get("email_notifications", 1):
+        send_incoming_call_email(
+            to_email=matched_user["email"],
+            callee_name=callee_name,
+            caller_name=current_user.name,
+            caller_language=current_user.preferred_language,
+            call_id=session.id,
+            settings=settings,
+        )
+    return session
 
 
 @router.get("/incoming", response_model=Optional[CallSession])
@@ -235,6 +270,8 @@ def end_call(
         updated = conn.execute(
             "SELECT * FROM call_sessions WHERE id = ?", (call_id,)
         ).fetchone()
+        _RAW_AUDIO_CHUNKS.pop(call_id, None)
+        _RAW_AUDIO_SEQ.pop(call_id, None)
         return _row_to_session(updated)
 
 
@@ -254,6 +291,29 @@ def update_my_call_language(
         conn.execute(
             f"UPDATE call_sessions SET {col} = ?, updated_at = ? WHERE id = ?",
             (payload.language, utc_now_iso(), call_id),
+        )
+        updated = conn.execute(
+            "SELECT * FROM call_sessions WHERE id = ?", (call_id,)
+        ).fetchone()
+        return _row_to_session(updated)
+
+
+@router.put("/{call_id}/listen-mode", response_model=CallSession)
+def update_my_listen_mode(
+    call_id: str,
+    payload: CallListenModeUpdate,
+    current_user: UserProfile = Depends(get_current_user),
+) -> CallSession:
+    with get_connection() as conn:
+        row = _get_authorized_session(conn, call_id, current_user.id)
+        col = (
+            "caller_listen_mode"
+            if row["caller_user_id"] == current_user.id
+            else "callee_listen_mode"
+        )
+        conn.execute(
+            f"UPDATE call_sessions SET {col} = ?, updated_at = ? WHERE id = ?",
+            (payload.listen_mode, utc_now_iso(), call_id),
         )
         updated = conn.execute(
             "SELECT * FROM call_sessions WHERE id = ?", (call_id,)
@@ -378,3 +438,48 @@ def sync_call(
             session=_row_to_session(session_row),
             turns=[_row_to_turn(r) for r in turn_rows],
         )
+
+
+@router.post("/{call_id}/audio")
+def push_raw_call_audio(
+    call_id: str,
+    payload: CallAudioChunkRequest,
+    current_user: UserProfile = Depends(get_current_user),
+) -> dict:
+    with get_connection() as conn:
+        row = _get_authorized_session(conn, call_id, current_user.id)
+        if row["status"] in ("declined", "ended"):
+            raise HTTPException(status_code=400, detail="Call is no longer active")
+
+    _RAW_AUDIO_SEQ[call_id] += 1
+    seq = _RAW_AUDIO_SEQ[call_id]
+    chunk = CallAudioChunk(
+        seq=seq,
+        sender_user_id=current_user.id,
+        audio_base64=payload.audio_base64,
+        mime_type=payload.mime_type,
+    )
+    _RAW_AUDIO_CHUNKS[call_id].append(chunk)
+    return {"seq": seq}
+
+
+@router.get("/{call_id}/audio", response_model=CallAudioPollResponse)
+def pull_raw_call_audio(
+    call_id: str,
+    after_seq: int = Query(default=0, ge=0),
+    current_user: UserProfile = Depends(get_current_user),
+) -> CallAudioPollResponse:
+    with get_connection() as conn:
+        _get_authorized_session(conn, call_id, current_user.id)
+
+    buf = _RAW_AUDIO_CHUNKS.get(call_id)
+    latest_seq = _RAW_AUDIO_SEQ.get(call_id, 0)
+    if not buf:
+        return CallAudioPollResponse(latest_seq=latest_seq, chunks=[])
+
+    chunks = [
+        c
+        for c in buf
+        if c.seq > after_seq and c.sender_user_id != current_user.id
+    ]
+    return CallAudioPollResponse(latest_seq=latest_seq, chunks=chunks)

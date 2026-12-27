@@ -17,6 +17,8 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("SARVAM_API_KEY", "")
     monkeypatch.setenv("GEMINI_API_KEY", "")
     monkeypatch.setenv("OPENAI_API_KEY", "")
+    monkeypatch.setenv("SMTP_USER", "")
+    monkeypatch.setenv("SMTP_PASSWORD", "")
     monkeypatch.setenv("AUTH_SECRET", "test-secret-key")
     get_settings.cache_clear()
     init_db(str(db_file))
@@ -565,3 +567,234 @@ def test_call_chat_document_and_image_attachments_saved_to_memories(client: Test
     assert saved_mem.status_code == 201
     assert saved_mem.json()["media"][0]["media_type"] == "document"
     assert len(client.get("/api/memories", headers=h_preeti).json()) == 1
+
+
+def test_smtp_email_honesty_and_mocked_delivery(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    user = _register_user(client, "Pratik", "pratik5@example.com", "9811111115")
+    headers = {"Authorization": f"Bearer {user['access_token']}"}
+
+    # Without SMTP creds, test-email honestly reports unconfigured (never fakes sent=True)
+    status_unconf = client.get("/api/system/status").json()
+    assert status_unconf["email_live"] is False
+    res_unconf = client.post("/api/settings/test-email", headers=headers).json()
+    assert res_unconf["sent"] is False
+    assert res_unconf["mode"] == "unconfigured"
+
+    # Configure free SMTP creds & mock smtplib.SMTP to verify live send path
+    sent_messages = []
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout=15):
+            self.host = host
+            self.port = port
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def ehlo(self):
+            pass
+
+        def starttls(self, context=None):
+            pass
+
+        def login(self, user_arg, password_arg):
+            assert user_arg == "familyhost@gmail.com"
+            assert password_arg == "app-pass-1234"
+
+        def send_message(self, msg):
+            sent_messages.append((msg["To"], msg["Subject"]))
+
+    monkeypatch.setenv("SMTP_HOST", "smtp.gmail.com")
+    monkeypatch.setenv("SMTP_PORT", "587")
+    monkeypatch.setenv("SMTP_USER", "familyhost@gmail.com")
+    monkeypatch.setenv("SMTP_PASSWORD", "app-pass-1234")
+    get_settings.cache_clear()
+    monkeypatch.setattr("app.services.email.smtplib.SMTP", FakeSMTP)
+
+    assert client.get("/api/system/status").json()["email_live"] is True
+    res_live = client.post("/api/settings/test-email", headers=headers).json()
+    assert res_live["sent"] is True
+    assert res_live["mode"] == "live"
+    assert ("pratik5@example.com", "Famili — Test Email Confirmed") in sent_messages
+
+    # Also test reminder email endpoint
+    member = client.post(
+        "/api/family",
+        headers=headers,
+        json={"name": "Maa", "relationship": "Mother", "preferred_language": "hi-IN"},
+    ).json()
+    rem = client.post(
+        "/api/reminders",
+        headers=headers,
+        json={
+            "member_id": member["id"],
+            "title": "Evening tea call",
+            "scheduled_for": "2026-12-28T17:00:00+00:00",
+            "cadence": "weekly",
+        },
+    ).json()
+    rem_email = client.post(f"/api/reminders/{rem['id']}/email", headers=headers).json()
+    assert rem_email["sent"] is True
+    assert any("Evening tea call" in subj for _, subj in sent_messages)
+
+
+def test_auto_checkins_across_all_family_members_and_digest_email(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    from datetime import datetime, timedelta, timezone
+
+    user = _register_user(client, "Pratik", "pratik6@example.com", "9811111116")
+    headers = {"Authorization": f"Bearer {user['access_token']}"}
+
+    four_days_ago = (datetime.now(timezone.utc) - timedelta(days=4)).isoformat()
+    five_days_ago = (datetime.now(timezone.utc) - timedelta(days=5)).isoformat()
+    one_day_ago = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+
+    # Add 3 family members: 2 overdue (4d and 5d with goal 3d), 1 recent (1d)
+    mom = client.post(
+        "/api/family",
+        headers=headers,
+        json={
+            "name": "Maa",
+            "relationship": "Mother",
+            "preferred_language": "hi-IN",
+            "check_in_frequency_days": 3,
+            "last_contact_at": four_days_ago,
+        },
+    ).json()
+    dadi = client.post(
+        "/api/family",
+        headers=headers,
+        json={
+            "name": "Dadi",
+            "relationship": "Grandmother",
+            "preferred_language": "ta-IN",
+            "check_in_frequency_days": 4,
+            "last_contact_at": five_days_ago,
+        },
+    ).json()
+    sis = client.post(
+        "/api/family",
+        headers=headers,
+        json={
+            "name": "Preeti",
+            "relationship": "Sister",
+            "preferred_language": "en-IN",
+            "check_in_frequency_days": 3,
+            "last_contact_at": one_day_ago,
+        },
+    ).json()
+
+    assert mom["checkin_due"] is True
+    assert dadi["checkin_due"] is True
+    assert sis["checkin_due"] is False
+
+    # Opening reminders auto-creates check-in reminders for ALL overdue members
+    rems = client.get("/api/reminders", headers=headers).json()
+    rem_member_ids = {r["member_id"] for r in rems}
+    assert mom["id"] in rem_member_ids
+    assert dadi["id"] in rem_member_ids
+    assert sis["id"] not in rem_member_ids
+
+    # Running check-ins emails a digest covering all overdue members
+    sent_messages = []
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout=15):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def ehlo(self):
+            pass
+
+        def starttls(self, context=None):
+            pass
+
+        def login(self, u, p):
+            pass
+
+        def send_message(self, msg):
+            sent_messages.append((msg["To"], msg["Subject"]))
+
+    monkeypatch.setenv("SMTP_HOST", "smtp.gmail.com")
+    monkeypatch.setenv("SMTP_PORT", "587")
+    monkeypatch.setenv("SMTP_USER", "host@gmail.com")
+    monkeypatch.setenv("SMTP_PASSWORD", "app-pass")
+    get_settings.cache_clear()
+    monkeypatch.setattr("app.services.email.smtplib.SMTP", FakeSMTP)
+
+    run_res = client.post("/api/reminders/check-ins/run", headers=headers).json()
+    assert run_res["checked_members"] == 3
+    assert len(run_res["due_members"]) == 2
+    assert run_res["email_result"]["sent"] is True
+    assert any("2 family members" in subj for _, subj in sent_messages)
+
+
+def test_raw_audio_relay_for_original_voice(client: TestClient):
+    pratik = _register_user(client, "Pratik", "pratik_audio@example.com", "9811111191")
+    preeti = _register_user(client, "Preeti", "preeti_audio@example.com", "9822222291")
+    h_pratik = {"Authorization": f"Bearer {pratik['access_token']}"}
+    h_preeti = {"Authorization": f"Bearer {preeti['access_token']}"}
+
+    mem_card = client.post(
+        "/api/family",
+        headers=h_pratik,
+        json={
+            "name": "Preeti",
+            "relationship": "Sister",
+            "preferred_language": "hi-IN",
+            "phone_hint": "9822222291",
+        },
+    ).json()
+
+    call = client.post(
+        "/api/calls/start", headers=h_pratik, json={"member_id": mem_card["id"]}
+    ).json()
+    client.post(f"/api/calls/{call['id']}/accept", headers=h_preeti)
+
+    push_1 = client.post(
+        f"/api/calls/{call['id']}/audio",
+        headers=h_pratik,
+        json={"audio_base64": "UklGRg==", "mime_type": "audio/wav"},
+    )
+    assert push_1.status_code == 200
+    assert push_1.json()["seq"] == 1
+
+    # Sender does not receive their own raw chunk back
+    pratik_pull = client.get(
+        f"/api/calls/{call['id']}/audio?after_seq=0", headers=h_pratik
+    ).json()
+    assert pratik_pull["latest_seq"] == 1
+    assert pratik_pull["chunks"] == []
+
+    # Callee receives the sender's continuous original voice chunk
+    preeti_pull = client.get(
+        f"/api/calls/{call['id']}/audio?after_seq=0", headers=h_preeti
+    ).json()
+    assert preeti_pull["latest_seq"] == 1
+    assert len(preeti_pull["chunks"]) == 1
+    assert preeti_pull["chunks"][0]["audio_base64"] == "UklGRg=="
+
+    # Switching listen mode updates session state for the other participant
+    updated_callee = client.put(
+        f"/api/calls/{call['id']}/listen-mode",
+        headers=h_preeti,
+        json={"listen_mode": "original"},
+    ).json()
+    assert updated_callee["callee_listen_mode"] == "original"
+    assert updated_callee["caller_listen_mode"] == "translated"
+
+    synced_caller = client.get(
+        f"/api/calls/{call['id']}/sync?after_seq=0", headers=h_pratik
+    ).json()
+    assert synced_caller["session"]["callee_listen_mode"] == "original"

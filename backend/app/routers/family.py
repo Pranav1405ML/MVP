@@ -9,12 +9,16 @@ from pydantic import BaseModel
 from ..auth import get_current_user
 from ..database import get_connection, new_id, utc_now_iso
 from ..models import FamilyMember, FamilyMemberCreate, FamilyMemberUpdate, UserProfile
+from ..services.checkins import compute_days_since
 from .reminders import reset_member_recurring_reminders
 
 router = APIRouter(prefix="/api/family", tags=["family"])
 
 
 def row_to_member(row) -> FamilyMember:
+    keys = row.keys() if hasattr(row, "keys") else ()
+    days_since = compute_days_since(row["last_contact_at"], row["created_at"])
+    freq = int(row["check_in_frequency_days"] or 3)
     return FamilyMember(
         id=row["id"],
         user_id=row["user_id"],
@@ -25,9 +29,14 @@ def row_to_member(row) -> FamilyMember:
         avatar_style=row["avatar_style"],
         interests=json.loads(row["interests_json"] or "[]"),
         notes=row["notes"],
-        check_in_frequency_days=row["check_in_frequency_days"],
+        check_in_frequency_days=freq,
         last_contact_at=row["last_contact_at"],
         last_contact_summary=row["last_contact_summary"],
+        last_checkin_email_at=row["last_checkin_email_at"]
+        if "last_checkin_email_at" in keys
+        else None,
+        days_since_contact=days_since,
+        checkin_due=days_since >= freq,
         phone_hint=row["phone_hint"],
         email=row["email"],
         created_at=row["created_at"],

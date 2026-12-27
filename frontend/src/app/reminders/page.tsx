@@ -9,6 +9,7 @@ import {
   CheckCircle,
   Clock,
   List,
+  Mail,
   PhoneCall,
   Plus,
   Send,
@@ -68,6 +69,8 @@ export default function RemindersPage() {
     memberName: string;
     reminderId: string;
   } | null>(null);
+  const [emailStatusMsg, setEmailStatusMsg] = useState<string | null>(null);
+  const [runningCheckIns, setRunningCheckIns] = useState(false);
 
   const refreshData = async (targetMonth = month) => {
     const [rem, fam, cal] = await Promise.all([
@@ -172,6 +175,32 @@ export default function RemindersPage() {
     await refreshData();
   };
 
+  const handleEmailReminder = async (id: string) => {
+    setEmailStatusMsg(null);
+    const res = await api.emailReminder(id);
+    setEmailStatusMsg(res.note);
+  };
+
+  const handleRunCheckIns = async () => {
+    setRunningCheckIns(true);
+    setEmailStatusMsg(null);
+    try {
+      const res = await api.runFamilyCheckIns();
+      await refreshData();
+      if (res.due_members.length === 0) {
+        setEmailStatusMsg(
+          `Checked ${res.checked_members} family member(s) — everyone is within their check-in goal!`
+        );
+      } else {
+        const names = res.due_members.map((m) => `${m.name} (${m.days_since_contact}d)`).join(", ");
+        const emailNote = res.email_result ? ` ${res.email_result.note}` : "";
+        setEmailStatusMsg(`Check-in due for: ${names}.${emailNote}`);
+      }
+    } finally {
+      setRunningCheckIns(false);
+    }
+  };
+
   // Build monthly calendar grid cells
   const [yr, mo] = month.split("-").map(Number);
   const firstDayOfWeek = new Date(Date.UTC(yr, mo - 1, 1)).getUTCDay();
@@ -195,6 +224,17 @@ export default function RemindersPage() {
         <h1 className="font-display text-3xl font-bold">Family Calendar</h1>
 
         <div className="flex flex-wrap items-center gap-2">
+          {!senior && members.length > 0 && (
+            <button
+              type="button"
+              disabled={runningCheckIns}
+              onClick={handleRunCheckIns}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--cfm-coral-soft)] text-[var(--cfm-coral-ink)] border border-[var(--cfm-coral-border)] text-xs font-bold cursor-pointer disabled:opacity-50"
+            >
+              <Mail className="w-3.5 h-3.5" />
+              {runningCheckIns ? "Checking..." : "Check All Family & Email Due"}
+            </button>
+          )}
           {!senior && (
             <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[var(--cfm-paper)] border border-[var(--cfm-border)] text-xs font-semibold cursor-pointer">
               <input
@@ -518,6 +558,12 @@ export default function RemindersPage() {
         </form>
       )}
 
+      {emailStatusMsg && (
+        <div className="rounded-[12px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] px-4 py-2.5 text-xs font-semibold">
+          {emailStatusMsg}
+        </div>
+      )}
+
       {/* Reminders List (Always shown in List view, and upcoming shown below Calendar too) */}
       {loading ? (
         <div className="h-36 rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] animate-pulse" />
@@ -614,6 +660,17 @@ export default function RemindersPage() {
                   >
                     <XCircle className="w-3.5 h-3.5" />
                     Dismiss
+                  </button>
+                )}
+                {!senior && (
+                  <button
+                    type="button"
+                    onClick={() => handleEmailReminder(rem.id)}
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-[10px] border border-[var(--cfm-border)] bg-white text-xs font-semibold cursor-pointer"
+                    title="Send this reminder to your email"
+                  >
+                    <Mail className="w-3.5 h-3.5 text-[var(--cfm-coral)]" />
+                    Email
                   </button>
                 )}
                 {!senior && (

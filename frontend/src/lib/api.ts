@@ -5,11 +5,14 @@ import {
   CallSession,
   CallSyncResponse,
   CallTurnEvent,
+  CheckInRunResult,
+  EmailSendResult,
   FamilyEvent,
   FamilyEventType,
   FamilyMember,
   FamilyMemberInput,
   LanguageCode,
+  ListenMode,
   LoginInput,
   MemoryEntry,
   MemoryLatestResponse,
@@ -121,12 +124,17 @@ export const api = {
         | "voice_assisted_cues"
         | "auto_play_translated_tts"
         | "show_festival_reminders"
+        | "email_notifications"
       >
     >
   ) =>
     apiFetch<UserProfile>("/api/settings", {
       method: "PUT",
       body: JSON.stringify(payload),
+    }),
+  sendTestEmail: () =>
+    apiFetch<EmailSendResult>("/api/settings/test-email", {
+      method: "POST",
     }),
 
   listFamily: () => apiFetch<FamilyMember[]>("/api/family"),
@@ -178,6 +186,14 @@ export const api = {
   deleteReminder: (id: string) =>
     apiFetch<{ deleted: boolean; id: string }>(`/api/reminders/${id}`, {
       method: "DELETE",
+    }),
+  emailReminder: (id: string) =>
+    apiFetch<EmailSendResult>(`/api/reminders/${id}/email`, {
+      method: "POST",
+    }),
+  runFamilyCheckIns: () =>
+    apiFetch<CheckInRunResult>("/api/reminders/check-ins/run", {
+      method: "POST",
     }),
 
   listCalendar: (month: string) =>
@@ -298,7 +314,12 @@ export const api = {
 
   speechToText: (audioBlob: Blob, languageCode: LanguageCode) => {
     const form = new FormData();
-    form.append("audio", audioBlob, "recording.webm");
+    const ext = audioBlob.type.includes("wav")
+      ? "wav"
+      : audioBlob.type.includes("mp4")
+        ? "mp4"
+        : "webm";
+    form.append("audio", audioBlob, `recording.${ext}`);
     form.append("language_code", languageCode);
     return apiFetch<{
       transcript: string;
@@ -341,6 +362,11 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ language }),
     }),
+  updateCallListenMode: (callId: string, listenMode: ListenMode) =>
+    apiFetch<CallSession>(`/api/calls/${callId}/listen-mode`, {
+      method: "PUT",
+      body: JSON.stringify({ listen_mode: listenMode }),
+    }),
   uploadCallAttachments: (callId: string, files: File[]) => {
     const form = new FormData();
     files.forEach((f) => form.append("files", f, f.name));
@@ -364,4 +390,19 @@ export const api = {
     }),
   syncCall: (callId: string, afterSeq: number) =>
     apiFetch<CallSyncResponse>(`/api/calls/${callId}/sync?after_seq=${afterSeq}`),
+  pushCallAudio: (callId: string, audioBase64: string, mimeType = "audio/wav") =>
+    apiFetch<{ seq: number }>(`/api/calls/${callId}/audio`, {
+      method: "POST",
+      body: JSON.stringify({ audio_base64: audioBase64, mime_type: mimeType }),
+    }),
+  pullCallAudio: (callId: string, afterSeq: number) =>
+    apiFetch<{
+      latest_seq: number;
+      chunks: Array<{
+        seq: number;
+        sender_user_id: string;
+        audio_base64: string;
+        mime_type: string;
+      }>;
+    }>(`/api/calls/${callId}/audio?after_seq=${afterSeq}`),
 };

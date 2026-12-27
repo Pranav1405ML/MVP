@@ -25,8 +25,15 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
-    Promise.all([api.listFamily(), api.listReminders(), api.listPostcards()])
-      .then(([fam, rem, pcd]) => {
+    // Fetch reminders first (auto-syncs overdue check-ins across all family members)
+    api
+      .listReminders()
+      .then((rem) =>
+        Promise.all([api.listFamily(), api.listPostcards()]).then(
+          ([fam, pcd]) => ({ fam, rem, pcd })
+        )
+      )
+      .then(({ fam, rem, pcd }) => {
         if (cancelled) return;
         setMembers(fam);
         setReminders(rem.filter((r) => r.status === "upcoming"));
@@ -125,6 +132,11 @@ export default function DashboardPage() {
               <div className="inline-flex items-center gap-1 text-xs text-[var(--cfm-marigold-ink)]">
                 <Clock className="w-3 h-3" />
                 {formatFriendlyDate(topReminder.scheduled_for)}
+                {reminders.length > 1 && (
+                  <Link href="/reminders" className="ml-2 underline font-bold">
+                    +{reminders.length - 1} more due
+                  </Link>
+                )}
               </div>
             </div>
           </div>

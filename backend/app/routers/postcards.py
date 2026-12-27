@@ -9,6 +9,7 @@ from ..auth import get_current_user
 from ..config import Settings, get_settings
 from ..database import get_connection, new_id, utc_now_iso
 from ..models import LanguageCode, UserProfile, VoicePostcard, VoicePostcardCreate
+from ..services.email import send_postcard_email
 from ..services.matching import find_matching_user
 from ..services.sarvam import synthesize_speech, translate_text
 
@@ -69,6 +70,12 @@ async def send_voice_postcard(
             raise HTTPException(status_code=404, detail="Family member not found")
         matched = find_matching_user(conn, current_user.id, member_row)
         recipient_id = matched["id"] if matched else None
+        recipient_email = (
+            matched["email"]
+            if matched and matched.get("email_notifications", 1)
+            else (member_row["email"] or "").strip()
+        )
+        recipient_name = matched["name"] if matched else member_row["name"]
         target_lang: LanguageCode = (
             matched["preferred_language"]
             if matched
@@ -133,7 +140,18 @@ async def send_voice_postcard(
         row = conn.execute(
             "SELECT * FROM voice_postcards WHERE id = ?", (postcard_id,)
         ).fetchone()
-        return _row_to_postcard(row)
+        postcard = _row_to_postcard(row)
+
+    if recipient_email:
+        send_postcard_email(
+            to_email=recipient_email,
+            recipient_name=recipient_name,
+            sender_name=current_user.name,
+            original_text=postcard.original_text,
+            translated_text=postcard.translated_text,
+            settings=settings,
+        )
+    return postcard
 
 
 @router.post("/{postcard_id}/read", response_model=VoicePostcard)

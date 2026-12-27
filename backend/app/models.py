@@ -43,6 +43,7 @@ class UserProfile(BaseModel):
     voice_assisted_cues: bool
     auto_play_translated_tts: bool
     show_festival_reminders: bool = True
+    email_notifications: bool = True
     created_at: str
 
 
@@ -61,6 +62,7 @@ class UserSettingsUpdate(BaseModel):
     voice_assisted_cues: Optional[bool] = None
     auto_play_translated_tts: Optional[bool] = None
     show_festival_reminders: Optional[bool] = None
+    email_notifications: Optional[bool] = None
 
 
 class FamilyMemberBase(BaseModel):
@@ -100,6 +102,9 @@ class FamilyMemberUpdate(BaseModel):
 class FamilyMember(FamilyMemberBase):
     id: str
     user_id: str
+    days_since_contact: int = 0
+    checkin_due: bool = False
+    last_checkin_email_at: Optional[str] = None
     created_at: str
     updated_at: str
 
@@ -283,6 +288,29 @@ class VoicePostcard(BaseModel):
     created_at: str
 
 
+class EmailSendResult(BaseModel):
+    sent: bool
+    mode: Literal["live", "unconfigured", "skipped", "error"]
+    recipient: str
+    note: str
+
+
+class CheckInMemberStatus(BaseModel):
+    member_id: str
+    name: str
+    relationship: str
+    days_since_contact: int
+    check_in_frequency_days: int
+    reminder_created: bool = False
+
+
+class CheckInRunResult(BaseModel):
+    checked_members: int
+    due_members: List[CheckInMemberStatus]
+    reminders_created: int
+    email_result: Optional[EmailSendResult] = None
+
+
 class TranslateRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=1500)
     source_language: LanguageCode
@@ -385,6 +413,9 @@ class AssistantSummarizeResponse(BaseModel):
 CallSessionStatus = Literal["ringing", "accepted", "declined", "ended"]
 
 
+ListenMode = Literal["translated", "original"]
+
+
 class CallStartRequest(BaseModel):
     member_id: str
 
@@ -400,6 +431,8 @@ class CallSession(BaseModel):
     callee_name: str
     callee_language: LanguageCode
     callee_registered: bool = False
+    caller_listen_mode: ListenMode = "translated"
+    callee_listen_mode: ListenMode = "translated"
     status: CallSessionStatus
     created_at: str
     updated_at: str
@@ -407,6 +440,10 @@ class CallSession(BaseModel):
 
 class CallLanguageUpdate(BaseModel):
     language: LanguageCode
+
+
+class CallListenModeUpdate(BaseModel):
+    listen_mode: ListenMode
 
 
 class CallTurnSubmitRequest(BaseModel):
@@ -436,3 +473,20 @@ class CallTurnEvent(BaseModel):
 class CallSyncResponse(BaseModel):
     session: CallSession
     turns: List[CallTurnEvent]
+
+
+class CallAudioChunkRequest(BaseModel):
+    audio_base64: str = Field(..., min_length=1, max_length=350000)
+    mime_type: str = Field(default="audio/wav", max_length=64)
+
+
+class CallAudioChunk(BaseModel):
+    seq: int
+    sender_user_id: str
+    audio_base64: str
+    mime_type: str
+
+
+class CallAudioPollResponse(BaseModel):
+    latest_seq: int
+    chunks: List[CallAudioChunk]

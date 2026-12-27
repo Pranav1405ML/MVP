@@ -6,10 +6,13 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from ..auth import get_current_user
+from ..config import Settings, get_settings
 from ..database import get_connection, new_id, utc_now_iso
 from ..models import (
     CalendarItem,
     CalendarResponse,
+    CheckInRunResult,
+    EmailSendResult,
     FamilyEvent,
     FamilyEventCreate,
     Reminder,
@@ -18,6 +21,8 @@ from ..models import (
     ReminderUpdate,
     UserProfile,
 )
+from ..services.checkins import run_checkins_for_user, sync_overdue_checkin_reminders
+from ..services.email import send_reminder_email
 
 router = APIRouter(prefix="/api/reminders", tags=["reminders"])
 
@@ -124,6 +129,7 @@ def get_family_calendar(
     items: List[CalendarItem] = []
 
     with get_connection() as conn:
+        sync_overdue_checkin_reminders(conn, current_user.id)
         rem_rows = conn.execute(
             """
             SELECT r.*, m.name AS member_name
@@ -330,11 +336,29 @@ def delete_family_event(
         return {"deleted": True, "id": event_id}
 
 
+@router.post("/check-ins/run", response_model=CheckInRunResult)
+async def run_family_checkins(
+    current_user: UserProfile = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
+) -> CheckInRunResult:
+    """Inspect all added family members, generate due check-in reminders, and email digest."""
+    result = await run_checkins_for_user(
+        user_id=current_user.id,
+        user_email=current_user.email,
+        user_name=current_user.name,
+        email_notifications=current_user.email_notifications,
+        settings=settings,
+        force_email=True,
+    )
+    return CheckInRunResult(**result)
+
+
 @router.get("", response_model=List[Reminder])
 def list_reminders(
     current_user: UserProfile = Depends(get_current_user),
 ) -> List[Reminder]:
     with get_connection() as conn:
+        sync_overdue_checkin_reminders(conn, current_user.id)
         rows = conn.execute(
             """
             SELECT r.*, m.name AS member_name, m.relationship AS member_relationship,
@@ -487,6 +511,26 @@ def complete_reminder(
                 (now, reminder_id, current_user.id),
             )
         return _fetch_reminder(conn, reminder_id, current_user.id)
+
+
+@router.post("/{reminder_id}/email", response_model=EmailSendResult)
+async def email_reminder(
+    reminder_id: str,
+    current_user: UserProfile = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
+) -> EmailSendResult:
+    with get_connection() as conn:
+        rem = _fetch_reminder(conn, reminder_id, current_user.id)
+    result = await send_reminder_email(
+        to_email=current_user.email,
+        recipient_name=current_user.name,
+        member_name=rem.member_name or "Family",
+        reminder_title=rem.title,
+        friendly_message=rem.friendly_message,
+        scheduled_for=rem.scheduled_for,
+        settings=settings,
+    )
+    return EmailSendResult(**result)
 
 
 @router.delete("/{reminder_id}")

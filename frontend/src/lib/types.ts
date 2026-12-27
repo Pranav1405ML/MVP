@@ -30,6 +30,7 @@ export interface UserProfile {
   voice_assisted_cues: boolean;
   auto_play_translated_tts: boolean;
   show_festival_reminders: boolean;
+  email_notifications: boolean;
   created_at: string;
 }
 
@@ -67,6 +68,9 @@ export interface FamilyMember {
   check_in_frequency_days: number;
   last_contact_at: string | null;
   last_contact_summary: string;
+  last_checkin_email_at?: string | null;
+  days_since_contact: number;
+  checkin_due: boolean;
   phone_hint: string;
   email: string;
   created_at: string;
@@ -226,10 +230,35 @@ export interface SystemStatus {
   mode: "live" | "demo";
   sarvam_live: boolean;
   llm_live: boolean;
+  email_live?: boolean;
+  smtp_sender?: string;
   webrtc_signaling: string;
   banner_title: string;
   banner_description: string;
   supported_languages: Array<{ code: LanguageCode; label: string }>;
+}
+
+export interface EmailSendResult {
+  sent: boolean;
+  mode: "live" | "unconfigured" | "skipped" | "error";
+  recipient: string;
+  note: string;
+}
+
+export interface CheckInMemberStatus {
+  member_id: string;
+  name: string;
+  relationship: string;
+  days_since_contact: number;
+  check_in_frequency_days: number;
+  reminder_created: boolean;
+}
+
+export interface CheckInRunResult {
+  checked_members: number;
+  due_members: CheckInMemberStatus[];
+  reminders_created: number;
+  email_result?: EmailSendResult | null;
 }
 
 export interface VoiceTurnResult {
@@ -268,6 +297,7 @@ export interface AssistantStarterResponse {
 }
 
 export type CallSessionStatus = "ringing" | "accepted" | "declined" | "ended";
+export type ListenMode = "translated" | "original";
 
 export interface CallSession {
   id: string;
@@ -280,6 +310,8 @@ export interface CallSession {
   callee_name: string;
   callee_language: LanguageCode;
   callee_registered: boolean;
+  caller_listen_mode: ListenMode;
+  callee_listen_mode: ListenMode;
   status: CallSessionStatus;
   created_at: string;
   updated_at: string;

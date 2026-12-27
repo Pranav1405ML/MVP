@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import asyncio
+import contextlib
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -19,6 +22,20 @@ from .routers import (
     voice,
     ws,
 )
+from .services.checkins import run_all_users_checkins
+
+logger = logging.getLogger(__name__)
+
+
+async def _checkin_scheduler_loop() -> None:
+    await asyncio.sleep(15)
+    while True:
+        try:
+            settings = get_settings()
+            await run_all_users_checkins(settings)
+        except Exception as exc:
+            logger.warning("Background check-in sweep failed: %s", exc)
+        await asyncio.sleep(3600)
 
 
 @asynccontextmanager
@@ -35,7 +52,14 @@ async def lifespan(_app: FastAPI):
     else:
         print(f"  Backend API: http://localhost:{settings.backend_port}", flush=True)
     print("=" * 52 + "\n", flush=True)
-    yield
+
+    task = asyncio.create_task(_checkin_scheduler_loop())
+    try:
+        yield
+    finally:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
 
 
 def create_app() -> FastAPI:

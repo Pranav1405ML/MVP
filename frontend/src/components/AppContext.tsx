@@ -29,6 +29,7 @@ interface AppContextValue {
         | "voice_assisted_cues"
         | "auto_play_translated_tts"
         | "show_festival_reminders"
+        | "email_notifications"
       >
     >
   ) => Promise<UserProfile | null>;
@@ -130,6 +131,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           | "voice_assisted_cues"
           | "auto_play_translated_tts"
           | "show_festival_reminders"
+          | "email_notifications"
         >
       >
     ) => {

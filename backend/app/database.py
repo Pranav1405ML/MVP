@@ -69,6 +69,7 @@ def init_db(db_path: str | None = None) -> None:
                 voice_assisted_cues INTEGER NOT NULL DEFAULT 1,
                 auto_play_translated_tts INTEGER NOT NULL DEFAULT 1,
                 show_festival_reminders INTEGER NOT NULL DEFAULT 1,
+                email_notifications INTEGER NOT NULL DEFAULT 1,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             );
@@ -86,6 +87,7 @@ def init_db(db_path: str | None = None) -> None:
                 check_in_frequency_days INTEGER NOT NULL DEFAULT 3,
                 last_contact_at TEXT,
                 last_contact_summary TEXT NOT NULL DEFAULT '',
+                last_checkin_email_at TEXT,
                 phone_hint TEXT NOT NULL DEFAULT '',
                 email TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL,
@@ -172,6 +174,8 @@ def init_db(db_path: str | None = None) -> None:
                 callee_user_id TEXT,
                 callee_name TEXT NOT NULL,
                 callee_language TEXT NOT NULL,
+                caller_listen_mode TEXT NOT NULL DEFAULT 'translated',
+                callee_listen_mode TEXT NOT NULL DEFAULT 'translated',
                 status TEXT NOT NULL DEFAULT 'ringing',
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL,
@@ -202,12 +206,18 @@ def init_db(db_path: str | None = None) -> None:
         _ensure_columns(
             conn,
             "users",
-            [("show_festival_reminders", "INTEGER NOT NULL DEFAULT 1")],
+            [
+                ("show_festival_reminders", "INTEGER NOT NULL DEFAULT 1"),
+                ("email_notifications", "INTEGER NOT NULL DEFAULT 1"),
+            ],
         )
         _ensure_columns(
             conn,
             "family_members",
-            [("email", "TEXT NOT NULL DEFAULT ''")],
+            [
+                ("email", "TEXT NOT NULL DEFAULT ''"),
+                ("last_checkin_email_at", "TEXT"),
+            ],
         )
         _ensure_columns(
             conn,
@@ -218,6 +228,14 @@ def init_db(db_path: str | None = None) -> None:
                 ("structured_data_json", "TEXT NOT NULL DEFAULT '{}'"),
                 ("shared_user_id", "TEXT"),
                 ("reactions_json", "TEXT NOT NULL DEFAULT '[]'"),
+            ],
+        )
+        _ensure_columns(
+            conn,
+            "call_sessions",
+            [
+                ("caller_listen_mode", "TEXT NOT NULL DEFAULT 'translated'"),
+                ("callee_listen_mode", "TEXT NOT NULL DEFAULT 'translated'"),
             ],
         )
         _ensure_columns(

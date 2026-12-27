@@ -96,6 +96,9 @@ def row_to_user_profile(row) -> UserProfile:
     show_festivals = (
         bool(row["show_festival_reminders"]) if "show_festival_reminders" in keys else True
     )
+    email_notifs = (
+        bool(row["email_notifications"]) if "email_notifications" in keys else True
+    )
     return UserProfile(
         id=row["id"],
         name=row["name"],
@@ -108,6 +111,7 @@ def row_to_user_profile(row) -> UserProfile:
         voice_assisted_cues=bool(row["voice_assisted_cues"]),
         auto_play_translated_tts=bool(row["auto_play_translated_tts"]),
         show_festival_reminders=show_festivals,
+        email_notifications=email_notifs,
         created_at=row["created_at"],
     )
 

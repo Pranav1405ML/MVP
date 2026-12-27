@@ -23,6 +23,7 @@ from ..models import (
     UserProfile,
 )
 from ..services.assistant import summarize_memory_with_consent
+from ..services.email import send_shared_memory_email
 from ..services.matching import find_matching_user
 from ..services.media import media_storage_dir, save_uploaded_files
 from ..services.sarvam import synthesize_speech, translate_text
@@ -262,7 +263,18 @@ async def create_memory(
             ),
         )
         row = _fetch_memory_for_participant(conn, mem_id, current_user.id)
-        return _row_to_memory(row)
+        entry = _row_to_memory(row)
+
+    if matched_user and matched_user.get("email") and matched_user.get("email_notifications", 1):
+        send_shared_memory_email(
+            to_email=matched_user["email"],
+            recipient_name=matched_user["name"],
+            sender_name=current_user.name,
+            memory_title=entry.title,
+            summary_or_notes=entry.ai_summary or entry.notes,
+            settings=settings,
+        )
+    return entry
 
 
 @router.post("/{memory_id}/media", response_model=MemoryEntry)

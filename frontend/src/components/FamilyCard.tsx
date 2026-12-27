@@ -65,7 +65,18 @@ export function FamilyCard({
 
         <div className="mt-4 flex items-center justify-between text-xs text-[var(--cfm-navy-muted)]">
           <span>Last call</span>
-          <span className="font-mono-label font-medium text-[var(--color-ink)]">{lastSpoken}</span>
+          <div className="flex items-center gap-2">
+            <span className="font-mono-label font-medium text-[var(--color-ink)]">{lastSpoken}</span>
+            {member.checkin_due ? (
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--cfm-coral-soft)] text-[var(--cfm-coral-ink)]">
+                Check-in due
+              </span>
+            ) : (
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--cfm-sage-soft)] text-[var(--cfm-sage-ink)]">
+                Every {member.check_in_frequency_days}d
+              </span>
+            )}
+          </div>
         </div>
 
         {!seniorMode && member.interests.length > 0 && (
