@@ -6,7 +6,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import get_settings
-from app.database import init_db
+from app.database import (
+    build_schema_sql,
+    init_db,
+    translate_qmarks_to_postgres,
+)
 from app.main import create_app
 
 
@@ -14,9 +18,12 @@ from app.main import create_app
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     db_file = tmp_path / "test_cfm.db"
     monkeypatch.setenv("DATABASE_PATH", str(db_file))
+    monkeypatch.setenv("DATABASE_URL", "")
     monkeypatch.setenv("SARVAM_API_KEY", "")
     monkeypatch.setenv("GEMINI_API_KEY", "")
     monkeypatch.setenv("OPENAI_API_KEY", "")
+    monkeypatch.setenv("EMAIL_WEBHOOK_URL", "")
+    monkeypatch.setenv("EMAIL_WEBHOOK_SECRET", "")
     monkeypatch.setenv("SMTP_USER", "")
     monkeypatch.setenv("SMTP_PASSWORD", "")
     monkeypatch.setenv("AUTH_SECRET", "test-secret-key")
@@ -1121,3 +1128,58 @@ def test_solo_game_mode_for_testing_all_games(client: TestClient):
         json={"action": "submit_guess", "payload": {"guess": target}},
     ).json()
     assert gw_solved["state"]["phase"] == "round_end"
+
+
+def test_https_webhook_email_delivery_and_postgres_helpers(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    # Verify PostgreSQL SQL translation and DDL output
+    assert (
+        translate_qmarks_to_postgres("SELECT * FROM users WHERE email = ? AND note = 'ok?'")
+        == "SELECT * FROM users WHERE email = %s AND note = 'ok?'"
+    )
+    pg_ddl = build_schema_sql(postgres=True)
+    assert "BIGSERIAL PRIMARY KEY" in pg_ddl
+    assert "AUTOINCREMENT" not in pg_ddl
+
+    user = _register_user(client, "Pratik", "pratik_hook@example.com", "9855555901")
+    headers = {"Authorization": f"Bearer {user['access_token']}"}
+
+    posted = []
+
+    class FakeResp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"ok": True}
+
+    class FakeClient:
+        def __init__(self, timeout=15.0, follow_redirects=False):
+            self.follow_redirects = follow_redirects
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def post(self, url, json=None):
+            posted.append((url, json, self.follow_redirects))
+            return FakeResp()
+
+    monkeypatch.setenv("EMAIL_WEBHOOK_URL", "https://script.google.com/macros/s/test/exec")
+    monkeypatch.setenv("EMAIL_WEBHOOK_SECRET", "my-webhook-secret")
+    get_settings.cache_clear()
+    monkeypatch.setattr("app.services.email.httpx.Client", FakeClient)
+
+    assert client.get("/api/system/status").json()["email_live"] is True
+    res = client.post("/api/settings/test-email", headers=headers).json()
+    assert res["sent"] is True
+    assert res["mode"] == "live"
+    assert "webhook" in res["note"].lower()
+    assert len(posted) == 1
+    assert posted[0][0] == "https://script.google.com/macros/s/test/exec"
+    assert posted[0][1]["to"] == "pratik_hook@example.com"
+    assert posted[0][1]["secret"] == "my-webhook-secret"
+    assert posted[0][2] is True

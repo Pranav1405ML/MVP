@@ -76,6 +76,7 @@ export function resolveMediaUrl(url: string): string {
 export const WS_BASE = getWsBase();
 
 export const TOKEN_STORAGE_KEY = "cfm_access_token";
+export const AUTH_UNAUTHORIZED_EVENT = "cfm:unauthorized";
 
 export function getStoredToken(): string | null {
   if (typeof window === "undefined") return null;
@@ -103,6 +104,12 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
     cache: "no-store",
   });
   if (!res.ok) {
+    if (res.status === 401 && token) {
+      setStoredToken(null);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent(AUTH_UNAUTHORIZED_EVENT));
+      }
+    }
     let detail = `Request failed (${res.status})`;
     try {
       const err = await res.json();

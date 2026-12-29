@@ -1,7 +1,12 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { api, getStoredToken, setStoredToken } from "@/lib/api";
+import {
+  AUTH_UNAUTHORIZED_EVENT,
+  api,
+  getStoredToken,
+  setStoredToken,
+} from "@/lib/api";
 import {
   LoginInput,
   RegisterInput,
@@ -87,6 +92,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleUnauthorized = () => {
+      setStoredToken(null);
+      setUser(null);
+    };
+    window.addEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized);
+    return () => {
+      window.removeEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized);
     };
   }, []);
 

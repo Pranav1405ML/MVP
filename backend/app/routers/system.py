@@ -21,12 +21,15 @@ def health_check() -> dict:
 def system_status(settings: Settings = Depends(get_settings)) -> dict:
     sarvam_live = settings.has_sarvam_key
     llm_live = settings.has_llm_key
+    sender_label = settings.effective_sender_email or (
+        "HTTPS Email Webhook" if settings.has_webhook_config else ""
+    )
     return {
         "mode": "live" if sarvam_live else "demo",
         "sarvam_live": sarvam_live,
         "llm_live": llm_live,
-        "email_live": settings.has_smtp_config,
-        "smtp_sender": settings.smtp_user if settings.has_smtp_config else "",
+        "email_live": settings.has_email_config,
+        "smtp_sender": sender_label if settings.has_email_config else "",
         "webrtc_signaling": "ready",
         "banner_title": "Sarvam AI Live" if sarvam_live else "Demo Voice Mode",
         "banner_description": (

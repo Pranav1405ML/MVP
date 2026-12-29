@@ -124,9 +124,10 @@ async def run_checkins_for_user(
 ) -> dict:
     """Check all family members for one user, create due reminders, and email digest."""
     with get_connection() as conn:
-        total_members = conn.execute(
-            "SELECT COUNT(*) FROM family_members WHERE user_id = ?", (user_id,)
-        ).fetchone()[0]
+        cnt_row = conn.execute(
+            "SELECT COUNT(*) AS cnt FROM family_members WHERE user_id = ?", (user_id,)
+        ).fetchone()
+        total_members = int(cnt_row["cnt"]) if cnt_row else 0
         due_members, reminders_created = sync_overdue_checkin_reminders(conn, user_id)
 
     now_dt = datetime.now(timezone.utc)

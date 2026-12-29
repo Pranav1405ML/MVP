@@ -57,11 +57,15 @@ def _row_to_invite_view(conn, row) -> GameInviteView:
 
 def _build_session_view(conn, game_row, viewer_user_id: str) -> GameSessionView:
     player_rows = conn.execute(
-        "SELECT * FROM game_players WHERE game_id = ? ORDER BY rowid ASC",
-        (game_row["id"],),
+        """
+        SELECT * FROM game_players
+        WHERE game_id = ?
+        ORDER BY CASE WHEN user_id = ? THEN 0 ELSE 1 END, joined_at ASC, user_id ASC
+        """,
+        (game_row["id"], game_row["host_user_id"]),
     ).fetchall()
     invite_rows = conn.execute(
-        "SELECT * FROM game_invites WHERE game_id = ? ORDER BY rowid ASC",
+        "SELECT * FROM game_invites WHERE game_id = ? ORDER BY created_at ASC, id ASC",
         (game_row["id"],),
     ).fetchall()
     raw_state = json.loads(game_row["state_json"] or "{}")
@@ -408,8 +412,12 @@ def start_game(
             return _build_session_view(conn, row, current_user.id)
 
         player_rows = conn.execute(
-            "SELECT * FROM game_players WHERE game_id = ? ORDER BY rowid ASC",
-            (game_id,),
+            """
+            SELECT * FROM game_players
+            WHERE game_id = ?
+            ORDER BY CASE WHEN user_id = ? THEN 0 ELSE 1 END, joined_at ASC, user_id ASC
+            """,
+            (game_id, row["host_user_id"]),
         ).fetchall()
         if len(player_rows) < 1:
             raise HTTPException(
@@ -441,8 +449,12 @@ def perform_game_action(
     with get_connection() as conn:
         row = _require_participant_or_invitee(conn, game_id, current_user.id)
         player_rows = conn.execute(
-            "SELECT * FROM game_players WHERE game_id = ? ORDER BY rowid ASC",
-            (game_id,),
+            """
+            SELECT * FROM game_players
+            WHERE game_id = ?
+            ORDER BY CASE WHEN user_id = ? THEN 0 ELSE 1 END, joined_at ASC, user_id ASC
+            """,
+            (game_id, row["host_user_id"]),
         ).fetchall()
         actor = next((dict(p) for p in player_rows if p["user_id"] == current_user.id), None)
         if actor is None:
@@ -502,8 +514,12 @@ def restart_or_switch_game(
         if row["host_user_id"] != current_user.id:
             raise HTTPException(status_code=403, detail="Only the host can restart or switch games")
         player_rows = conn.execute(
-            "SELECT * FROM game_players WHERE game_id = ? ORDER BY rowid ASC",
-            (game_id,),
+            """
+            SELECT * FROM game_players
+            WHERE game_id = ?
+            ORDER BY CASE WHEN user_id = ? THEN 0 ELSE 1 END, joined_at ASC, user_id ASC
+            """,
+            (game_id, row["host_user_id"]),
         ).fetchall()
         if len(player_rows) < 1:
             raise HTTPException(status_code=400, detail="Need at least 1 player to start")

@@ -99,10 +99,11 @@ Create a **Web Service** from `Pranav1405ML/MVP` (`main` branch):
 - **Start Command**: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
 - **Environment Variables**:
   - `AUTH_SECRET` = strong random secret
+  - `DATABASE_URL` = Supabase PostgreSQL connection string (`postgresql://...?sslmode=require`) *(keeps accounts, memories, reminders, chats, and games persistent across Render restarts; omit locally to use SQLite)*
   - `SARVAM_API_KEY` = your Sarvam key *(optional for demo mode)*
   - `APP_BASE_URL` = `https://your-vercel-app.vercel.app`
-  - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` *(optional Gmail App Password)*
-  - `DATABASE_PATH` = *(optional; attach a Render Persistent Disk e.g. `/var/data/famili.db` if you want SQLite & uploaded `memory_media` to persist across redeploys/restarts)*
+  - `EMAIL_WEBHOOK_URL` + `EMAIL_WEBHOOK_SECRET` = Google Apps Script Web App URL + optional shared secret *(sends free via Gmail over HTTPS port 443 on Render free tier)*
+  - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` *(optional Gmail App Password for local dev)*
 - **Prevent Render Free-Tier Sleep**: Point a free external monitor (such as `cron-job.org` or `UptimeRobot`) to `GET https://your-render-service.onrender.com/api/health` every **10 minutes** (read-only health check, zero side effects).
 
 ### 2. Deploy Frontend (`frontend/`) on Vercel
@@ -118,7 +119,7 @@ Import `Pranav1405ML/MVP` (`main` branch) on Vercel:
 ## Running Checks & Tests
 
 ```powershell
-# Backend test suite (16 tests)
+# Backend test suite (17 tests)
 cd backend
 .\.venv\Scripts\python.exe -m pytest -v
 

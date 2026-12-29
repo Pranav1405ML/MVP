@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     backend_host: str = "0.0.0.0"
     backend_port: int = 8000
     database_path: str = str(BACKEND_DIR / "data" / "call_family_more.db")
+    database_url: str = Field(
+        default="",
+        validation_alias=AliasChoices("DATABASE_URL", "SUPABASE_DB_URL"),
+    )
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     cors_origin_regex: str = r"https://.*\.vercel\.app"
     auth_secret: str = "cfm-local-dev-secret-change-in-env"
@@ -55,7 +59,15 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     openai_api_key: str = ""
 
-    # Free SMTP Email Delivery (e.g., Gmail App Password on smtp.gmail.com:465 or 587)
+    # Email Delivery: HTTPS Webhook (e.g. free Google Apps Script over port 443) or Gmail SMTP locally
+    email_webhook_url: str = Field(
+        default="",
+        validation_alias=AliasChoices("EMAIL_WEBHOOK_URL", "APPS_SCRIPT_WEBHOOK_URL"),
+    )
+    email_webhook_secret: str = Field(
+        default="",
+        validation_alias=AliasChoices("EMAIL_WEBHOOK_SECRET"),
+    )
     smtp_host: str = Field(
         default="smtp.gmail.com",
         validation_alias=AliasChoices("SMTP_HOST", "SMTP_SERVER"),
@@ -90,12 +102,30 @@ class Settings(BaseSettings):
         )
 
     @property
+    def has_postgres(self) -> bool:
+        return self.database_url.strip().lower().startswith(
+            ("postgres://", "postgresql://")
+        )
+
+    @property
+    def effective_sender_email(self) -> str:
+        return (self.smtp_from_email or self.smtp_user or "").strip()
+
+    @property
+    def has_webhook_config(self) -> bool:
+        return bool(self.email_webhook_url.strip())
+
+    @property
     def has_smtp_config(self) -> bool:
         return bool(
             self.smtp_host.strip()
             and self.smtp_user.strip()
             and self.smtp_password.strip()
         )
+
+    @property
+    def has_email_config(self) -> bool:
+        return self.has_webhook_config or self.has_smtp_config
 
     @property
     def effective_app_url(self) -> str:

@@ -8,6 +8,8 @@ import ssl
 from email.message import EmailMessage
 from typing import Optional
 
+import httpx
+
 from ..config import Settings
 
 logger = logging.getLogger(__name__)
@@ -46,6 +48,52 @@ def _wrap_html(title: str, body_html: str, cta_label: str = "", cta_url: str = "
 </html>"""
 
 
+def _send_webhook_sync(
+    to_email: str,
+    subject: str,
+    html_body: str,
+    text_body: str,
+    settings: Settings,
+) -> dict:
+    webhook_url = settings.email_webhook_url.strip()
+    from_name = (settings.smtp_from_name or "Famili").strip()
+    payload = {
+        "to": to_email,
+        "subject": subject,
+        "html": html_body,
+        "text": text_body,
+        "from_name": from_name,
+    }
+    if settings.email_webhook_secret.strip():
+        payload["secret"] = settings.email_webhook_secret.strip()
+
+    try:
+        # Google Apps Script web apps return a 302 redirect after executing doPost
+        with httpx.Client(timeout=15.0, follow_redirects=True) as client:
+            resp = client.post(webhook_url, json=payload)
+            resp.raise_for_status()
+            try:
+                body = resp.json()
+                if isinstance(body, dict) and body.get("ok") is False:
+                    raise RuntimeError(str(body.get("error") or "Webhook returned ok=false"))
+            except ValueError:
+                pass
+        return {
+            "sent": True,
+            "mode": "live",
+            "recipient": to_email,
+            "note": "Email sent via HTTPS email webhook.",
+        }
+    except Exception as exc:
+        logger.warning("Webhook email send to %s failed: %s", to_email, exc)
+        return {
+            "sent": False,
+            "mode": "error",
+            "recipient": to_email,
+            "note": f"Webhook email failed ({type(exc).__name__}): {exc}",
+        }
+
+
 def _send_smtp_sync(
     to_email: str,
     subject: str,
@@ -53,12 +101,15 @@ def _send_smtp_sync(
     text_body: str,
     settings: Settings,
 ) -> dict:
+    if settings.has_webhook_config:
+        return _send_webhook_sync(to_email, subject, html_body, text_body, settings)
+
     if not settings.has_smtp_config:
         return {
             "sent": False,
             "mode": "unconfigured",
             "recipient": to_email,
-            "note": "SMTP credentials (SMTP_USER / SMTP_PASSWORD) are not configured in .env.",
+            "note": "Email delivery is not configured (set EMAIL_WEBHOOK_URL or SMTP_USER + SMTP_PASSWORD).",
         }
 
     from_email = (settings.smtp_from_email or settings.smtp_user).strip()
@@ -131,8 +182,8 @@ def fire_and_forget_email(
     text_body: str,
     settings: Settings,
 ) -> None:
-    """Schedule a non-blocking email task when an event loop is running and SMTP is configured."""
-    if not to_email or not settings.has_smtp_config:
+    """Schedule a non-blocking email task when an event loop is running and email is configured."""
+    if not to_email or not settings.has_email_config:
         return
     try:
         loop = asyncio.get_running_loop()
@@ -351,16 +402,17 @@ async def send_checkin_digest_email(
 
 
 async def send_test_email(to_email: str, user_name: str, settings: Settings) -> dict:
+    via_label = "HTTPS email webhook" if settings.has_webhook_config else settings.smtp_host
     html_body = _wrap_html(
         "Your Famili email setup works!",
         f"<p>Hi <strong>{html.escape(user_name)}</strong>,</p>"
-        f"<p>This test email confirms your free SMTP settings (<code>{html.escape(settings.smtp_host)}</code>) are working cleanly.</p>",
+        f"<p>This test email confirms your email delivery (<code>{html.escape(via_label)}</code>) is working cleanly.</p>",
         cta_label="Open Famili",
         cta_url=settings.effective_app_url,
     )
     text_body = (
         f"Hi {user_name},\n\n"
-        f"This test email confirms your Famili SMTP settings ({settings.smtp_host}) are working!\n"
+        f"This test email confirms your Famili email delivery ({via_label}) is working!\n"
     )
     return await send_email_async(
         to_email, "Famili — Test Email Confirmed", html_body, text_body, settings

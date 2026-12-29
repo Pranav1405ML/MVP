@@ -392,13 +392,14 @@ async def submit_call_turn(
 
     now = utc_now_iso()
     with get_connection() as conn:
-        cur = conn.execute(
+        turn_row = conn.execute(
             """
             INSERT INTO call_turns (
                 call_id, sender_user_id, sender_name, original_text, translated_text,
                 source_language, target_language, audio_base64, audio_mime_type,
                 use_browser_speech_fallback, mode, attachments_json, created_at
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            RETURNING *
             """,
             (
                 call_id,
@@ -415,9 +416,6 @@ async def submit_call_turn(
                 json.dumps(attachments),
                 now,
             ),
-        )
-        turn_row = conn.execute(
-            "SELECT * FROM call_turns WHERE seq = ?", (cur.lastrowid,)
         ).fetchone()
         return _row_to_turn(turn_row)
 
