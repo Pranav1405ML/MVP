@@ -9,6 +9,37 @@ import { EmailSendResult, LanguageCode } from "@/lib/types";
 import { useApp } from "@/components/AppContext";
 import { ModeBadge } from "@/components/ModeBadge";
 
+function WarmToggleRow({
+  title,
+  description,
+  checked,
+  onChange,
+}: {
+  title: string;
+  description: string;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <label className="flex items-center justify-between gap-4 rounded-[18px] bg-[var(--fm-ivory)] border border-[var(--fm-border)] hover:border-[var(--fm-border-strong)] p-4 cursor-pointer transition-colors">
+      <div>
+        <div className="font-bold text-sm sm:text-base text-[var(--fm-ink)]">{title}</div>
+        <p className="text-xs text-[var(--fm-muted)] mt-0.5">{description}</p>
+      </div>
+      <div className="relative shrink-0">
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={(e) => onChange(e.target.checked)}
+          className="sr-only peer"
+        />
+        <div className="w-12 h-7 rounded-full bg-[var(--fm-sand)] border border-[var(--fm-border-strong)] peer-checked:bg-[var(--fm-leaf)] peer-checked:border-[var(--fm-leaf)] transition-colors" />
+        <div className="absolute top-1 left-1 w-5 h-5 rounded-full bg-white shadow-xs transition-transform peer-checked:translate-x-5" />
+      </div>
+    </label>
+  );
+}
+
 export default function SettingsPage() {
   const { user, systemStatus, updateSettings } = useApp();
   const [draftName, setDraftName] = useState<string | null>(null);
@@ -39,110 +70,113 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
-      <h1 className="font-display text-3xl font-bold">Settings</h1>
+    <div className="max-w-2xl mx-auto space-y-6 animate-warm-fade-up">
+      <div>
+        <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--fm-coral-deep)]">
+          Preferences
+        </span>
+        <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[var(--fm-ink)]">
+          Settings
+        </h1>
+        <p className="text-sm text-[var(--fm-muted)]">
+          Make Famili feel comfortable for everyone in your family.
+        </p>
+      </div>
 
-      <section className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-6 shadow-sm space-y-3">
-        <div className="flex items-center gap-2 font-display text-lg font-bold">
-          <Eye className="w-5 h-5 text-[var(--cfm-coral)]" />
-          Accessibility
+      {/* Accessibility & Senior Mode — warm sunshine-tinted band */}
+      <section className="rounded-[30px] bg-[var(--fm-sun-soft)] border-2 border-[#ECC962] p-6 sm:p-7 space-y-3.5 shadow-[var(--shadow-card)]">
+        <div className="flex items-center gap-2.5 font-display text-xl font-extrabold text-[var(--fm-ink)]">
+          <div className="w-9 h-9 rounded-[12px] bg-[var(--fm-sun-soft)] text-[var(--fm-sun-ink)] flex items-center justify-center">
+            <Eye className="w-5 h-5" />
+          </div>
+          Accessibility &amp; Comfort
         </div>
 
-        <label className="flex items-center justify-between gap-4 rounded-[12px] bg-[var(--cfm-cream)] border border-[var(--cfm-border)] p-4 cursor-pointer">
-          <span className="font-bold text-sm">Senior Mode (large text & buttons)</span>
-          <input
-            type="checkbox"
-            checked={user.senior_mode}
-            onChange={(e) =>
-              updateSettings({
-                senior_mode: e.target.checked,
-                high_contrast: e.target.checked ? true : user.high_contrast,
-              })
-            }
-            className="w-5 h-5 accent-[var(--cfm-coral)]"
-          />
-        </label>
+        <WarmToggleRow
+          title="Senior Mode"
+          description="Bigger text, larger tap targets, simplified navigation, and extra-clear contrast."
+          checked={user.senior_mode}
+          onChange={(next) =>
+            updateSettings({
+              senior_mode: next,
+              high_contrast: next ? true : user.high_contrast,
+            })
+          }
+        />
 
-        <label className="flex items-center justify-between gap-4 rounded-[12px] bg-[var(--cfm-cream)] border border-[var(--cfm-border)] p-4 cursor-pointer">
-          <span className="font-bold text-sm">High Contrast</span>
-          <input
-            type="checkbox"
-            checked={user.high_contrast}
-            onChange={(e) => updateSettings({ high_contrast: e.target.checked })}
-            className="w-5 h-5 accent-[var(--cfm-coral)]"
-          />
-        </label>
+        <WarmToggleRow
+          title="High Contrast"
+          description="Sharper ink and stronger borders for easier reading in bright light."
+          checked={user.high_contrast}
+          onChange={(next) => updateSettings({ high_contrast: next })}
+        />
 
-        <label className="flex items-center justify-between gap-4 rounded-[12px] bg-[var(--cfm-cream)] border border-[var(--cfm-border)] p-4 cursor-pointer">
-          <span className="font-bold text-sm">Auto-Play Translated Voice</span>
-          <input
-            type="checkbox"
-            checked={user.auto_play_translated_tts}
-            onChange={(e) =>
-              updateSettings({ auto_play_translated_tts: e.target.checked })
-            }
-            className="w-5 h-5 accent-[var(--cfm-coral)]"
-          />
-        </label>
+        <WarmToggleRow
+          title="Auto-Play Translated Voice"
+          description="Speak incoming translated messages aloud automatically during calls."
+          checked={user.auto_play_translated_tts}
+          onChange={(next) => updateSettings({ auto_play_translated_tts: next })}
+        />
 
-        <label className="flex items-center justify-between gap-4 rounded-[12px] bg-[var(--cfm-cream)] border border-[var(--cfm-border)] p-4 cursor-pointer">
-          <span className="font-bold text-sm">Show Indian Festivals on Calendar</span>
-          <input
-            type="checkbox"
-            checked={user.show_festival_reminders}
-            onChange={(e) =>
-              updateSettings({ show_festival_reminders: e.target.checked })
-            }
-            className="w-5 h-5 accent-[var(--cfm-coral)]"
-          />
-        </label>
+        <WarmToggleRow
+          title="Show Indian Festivals on Calendar"
+          description="Highlight major family festivals and celebrations on your planner."
+          checked={user.show_festival_reminders}
+          onChange={(next) => updateSettings({ show_festival_reminders: next })}
+        />
 
         <button
           type="button"
           onClick={() => speakWithBrowser("Voice playback ready.", "en-IN")}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-[10px] border border-[var(--cfm-border)] bg-white text-xs font-bold cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-[var(--fm-border)] bg-[var(--fm-ivory)] hover:bg-[var(--fm-sand)] text-xs font-bold cursor-pointer"
         >
-          <Volume2 className="w-4 h-4 text-[var(--cfm-coral)]" />
-          Test Voice
+          <Volume2 className="w-4 h-4 text-[var(--fm-coral)]" />
+          Test Voice Playback
         </button>
       </section>
 
-      <form
-        onSubmit={handleSaveProfile}
-        className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-6 shadow-sm space-y-4"
-      >
+      {/* Account & Language — warm peach surface */}
+      <form onSubmit={handleSaveProfile} className="rounded-[30px] bg-[var(--fm-peach)] border-2 border-[#F3BCA0] p-6 sm:p-7 space-y-4 shadow-[var(--shadow-card)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="font-display text-lg font-bold">Account</div>
-          <span className="text-xs text-[var(--cfm-navy-muted)]">
+          <div className="font-display text-xl font-extrabold text-[var(--fm-ink)]">
+            Account &amp; Language
+          </div>
+          <span className="text-xs font-medium text-[var(--fm-muted)]">
             {user.email} • {user.phone}
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
           <div>
-            <label className="block text-xs font-bold mb-1">Name</label>
+            <label className="block text-xs font-bold mb-1.5 text-[var(--fm-ink-2)]">
+              Name
+            </label>
             <input
               type="text"
               value={userName}
               onChange={(e) => setDraftName(e.target.value)}
-              className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2 text-sm"
+              className="w-full rounded-[14px] border border-[var(--fm-border)] bg-white px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--fm-coral)]"
             />
           </div>
           <div>
-            <label className="block text-xs font-bold mb-1">City</label>
+            <label className="block text-xs font-bold mb-1.5 text-[var(--fm-ink-2)]">
+              City
+            </label>
             <input
               type="text"
               value={userCity}
               onChange={(e) => setDraftCity(e.target.value)}
-              className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2 text-sm"
+              className="w-full rounded-[14px] border border-[var(--fm-border)] bg-white px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--fm-coral)]"
             />
           </div>
           <div>
-            <label className="block text-xs font-bold mb-1">Language</label>
+            <label className="block text-xs font-bold mb-1.5 text-[var(--fm-ink-2)]">
+              Language
+            </label>
             <select
               value={userLang}
               onChange={(e) => setDraftLang(e.target.value as LanguageCode)}
-              className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2 text-sm"
+              className="w-full rounded-[14px] border border-[var(--fm-border)] bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--fm-coral)]"
             >
               {LANGUAGES.map((l) => (
                 <option key={l.code} value={l.code}>
@@ -153,33 +187,36 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 pt-1">
           <button
             type="submit"
-            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-[10px] bg-[var(--cfm-coral)] text-white text-sm font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full home-btn-coral text-sm font-bold cursor-pointer"
           >
             <Save className="w-4 h-4" />
-            Save
+            Save Changes
           </button>
           {savedNotice && (
-            <span className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--cfm-sage)]">
-              <Check className="w-4 h-4" /> Saved
+            <span className="inline-flex items-center gap-1 text-sm font-bold text-[var(--fm-leaf-ink)]">
+              <Check className="w-4 h-4" /> Saved warmly
             </span>
           )}
         </div>
       </form>
 
-      <section className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-6 shadow-sm space-y-4">
+      {/* Email Notifications — sage green surface */}
+      <section className="rounded-[30px] bg-[var(--fm-sage-soft)] border-2 border-[#A6C58D] p-6 sm:p-7 space-y-4 shadow-[var(--shadow-card)]">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 font-display text-lg font-bold">
-            <Mail className="w-5 h-5 text-[var(--cfm-coral)]" />
-            Email Notifications (Free SMTP)
+          <div className="flex items-center gap-2.5 font-display text-xl font-extrabold text-[var(--fm-ink)]">
+            <div className="w-9 h-9 rounded-[12px] bg-[var(--fm-sky-soft)] text-[var(--fm-sky-ink)] flex items-center justify-center">
+              <Mail className="w-5 h-5" />
+            </div>
+            Email Notifications
           </div>
           <span
             className={`px-3 py-1 rounded-full text-xs font-bold ${
               systemStatus?.email_live
-                ? "bg-[var(--cfm-sage-soft)] text-[var(--cfm-sage-ink)]"
-                : "bg-[var(--cfm-marigold-soft)] text-[var(--cfm-marigold-ink)]"
+                ? "bg-[var(--fm-leaf-soft)] text-[var(--fm-leaf-ink)]"
+                : "bg-[var(--fm-sun-soft)] text-[var(--fm-sun-ink)]"
             }`}
           >
             {systemStatus?.email_live
@@ -188,19 +225,12 @@ export default function SettingsPage() {
           </span>
         </div>
 
-        <label className="flex items-center justify-between gap-4 rounded-[12px] bg-[var(--cfm-cream)] border border-[var(--cfm-border)] p-4 cursor-pointer">
-          <span className="font-bold text-sm">
-            Receive call alerts, postcards, shared memories &amp; reminders by email
-          </span>
-          <input
-            type="checkbox"
-            checked={user.email_notifications}
-            onChange={(e) =>
-              updateSettings({ email_notifications: e.target.checked })
-            }
-            className="w-5 h-5 accent-[var(--cfm-coral)]"
-          />
-        </label>
+        <WarmToggleRow
+          title="Gentle email updates"
+          description="Receive call alerts, voice postcards, shared memories, and reminders by email."
+          checked={user.email_notifications}
+          onChange={(next) => updateSettings({ email_notifications: next })}
+        />
 
         <div className="flex flex-wrap items-center gap-3">
           <button
@@ -215,16 +245,16 @@ export default function SettingsPage() {
                 setTestingEmail(false);
               }
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] border border-[var(--cfm-border)] bg-white hover:bg-[var(--cfm-sand)] text-xs font-bold cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-[var(--fm-border)] bg-[var(--fm-ivory)] hover:bg-[var(--fm-sand)] text-xs font-bold cursor-pointer disabled:opacity-50"
           >
-            <Send className="w-3.5 h-3.5 text-[var(--cfm-coral)]" />
+            <Send className="w-3.5 h-3.5 text-[var(--fm-coral)]" />
             {testingEmail ? "Sending..." : `Send Test Email to ${user.email}`}
           </button>
 
           {emailResult && (
             <span
               className={`text-xs font-semibold ${
-                emailResult.sent ? "text-[var(--cfm-sage-ink)]" : "text-[var(--cfm-coral-ink)]"
+                emailResult.sent ? "text-[var(--fm-leaf-ink)]" : "text-[var(--fm-coral-ink)]"
               }`}
             >
               {emailResult.note}
@@ -233,9 +263,12 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      <section className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-6 shadow-sm flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 font-display text-lg font-bold">
-          <Radio className="w-5 h-5 text-[var(--cfm-sage)]" />
+      {/* Voice Engine */}
+      <section className="home-card p-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 font-display text-xl font-extrabold text-[var(--fm-ink)]">
+          <div className="w-9 h-9 rounded-[12px] bg-[var(--fm-leaf-soft)] text-[var(--fm-leaf)] flex items-center justify-center">
+            <Radio className="w-5 h-5" />
+          </div>
           Voice Engine
         </div>
         {systemStatus && <ModeBadge mode={systemStatus.mode} />}

@@ -1,15 +1,16 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { Mic, Send, Sparkles, X } from "lucide-react";
+import { Mail, Mic, Send, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { LanguageCode } from "@/lib/types";
 import { useApp } from "./AppContext";
+import { AudioWaveform } from "./FamiliIllustrations";
 
 const PRESETS = [
-  "Stuck in work/class right now — thinking of you, calling tomorrow!",
+  "Busy right now — thinking of you, calling tomorrow!",
   "Just wanted to say hello and hope you ate well today.",
-  "Missing home today! Let's talk soon.",
+  "Missing home today! Let's catch up soon.",
 ];
 
 export function VoicePostcardModal({
@@ -99,74 +100,88 @@ export function VoicePostcardModal({
       role="dialog"
       aria-modal="true"
     >
-      <div className="max-w-md w-full rounded-[16px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-6 shadow-xl space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-[var(--cfm-coral)]" />
-            <h2 className="font-display text-xl font-bold">
-              Voice Postcard to {memberName}
-            </h2>
+      <div className="max-w-md w-full rounded-[28px] bg-[var(--fm-paper)] border border-[var(--fm-border)] p-6 sm:p-7 shadow-[var(--shadow-lift)] space-y-5 animate-warm-fade-up">
+        {/* Postcard stamp header */}
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-[16px] bg-[var(--fm-leaf-soft)] text-[var(--fm-leaf-ink)] border border-[var(--fm-leaf-border)] flex items-center justify-center shrink-0">
+              <Mail className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="font-display text-xl font-extrabold text-[var(--fm-ink)] leading-tight">
+                Voice Postcard
+              </h2>
+              <p className="text-xs font-medium text-[var(--fm-muted)]">
+                For {memberName} • translated &amp; spoken warmly
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full hover:bg-[var(--cfm-sand)] cursor-pointer"
+            aria-label="Close"
+            className="p-2 rounded-full bg-[var(--fm-ivory-warm)] hover:bg-[var(--fm-sand)] cursor-pointer text-[var(--fm-ink-2)]"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <p className="text-xs text-[var(--cfm-navy-muted)]">
-          Translated &amp; spoken in {memberName}&apos;s language. Snoozes this reminder to tomorrow.
-        </p>
-
         {error && (
-          <div className="rounded-[10px] bg-[var(--cfm-coral-soft)] text-[var(--cfm-coral-ink)] px-3 py-2 text-xs font-semibold">
+          <div className="rounded-[14px] bg-[var(--fm-coral-soft)] border border-[var(--fm-coral-border)] text-[var(--fm-coral-ink)] px-3.5 py-2.5 text-xs font-semibold">
             {error}
           </div>
         )}
 
-        <div className="flex flex-wrap gap-1.5">
-          {PRESETS.map((p) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => setText(p)}
-              className="text-left text-xs px-3 py-1.5 rounded-[10px] bg-[var(--cfm-cream)] border border-[var(--cfm-border)] hover:bg-[var(--cfm-sand)] cursor-pointer"
-            >
-              {p}
-            </button>
-          ))}
+        <div className="space-y-2">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--fm-muted)]">
+            Quick warm notes
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {PRESETS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setText(p)}
+                className="text-left text-xs font-medium px-3.5 py-2 rounded-[14px] bg-[var(--fm-sun-soft)]/70 border border-[var(--fm-sun-border)] hover:bg-[var(--fm-sun-soft)] text-[var(--fm-sun-ink)] cursor-pointer"
+              >
+                {p}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <form onSubmit={handleSend} className="space-y-3">
+        <form onSubmit={handleSend} className="space-y-3.5">
           <textarea
             rows={3}
             required
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Record a 10s note or type a warm quick hello..."
-            className="w-full rounded-[12px] border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm"
+            placeholder="Record a 10-second hello or write a sweet note..."
+            className="w-full rounded-[16px] border border-[var(--fm-border)] bg-white px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--fm-coral)]"
           />
 
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-3">
             <button
               type="button"
               onClick={toggleRecord}
-              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] text-xs font-bold cursor-pointer ${
+              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold cursor-pointer ${
                 recording
-                  ? "bg-[var(--cfm-coral-dark)] text-white animate-pulse"
-                  : "bg-[var(--cfm-sage-soft)] text-[var(--cfm-sage-ink)] border border-[var(--cfm-sage-border)]"
+                  ? "bg-[var(--fm-coral-deep)] text-white"
+                  : "bg-[var(--fm-leaf-soft)] text-[var(--fm-leaf-ink)] border border-[var(--fm-leaf-border)] hover:bg-[#d2eee0]"
               }`}
             >
-              <Mic className="w-4 h-4" />
+              {recording ? (
+                <AudioWaveform active tone="sun" bars={4} height={14} />
+              ) : (
+                <Mic className="w-4 h-4" />
+              )}
               {recording ? "Stop Recording" : "Record 10s"}
             </button>
 
             <button
               type="submit"
               disabled={sending || !text.trim()}
-              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-[10px] bg-[var(--cfm-coral)] hover:bg-[var(--cfm-coral-hover)] text-white text-sm font-bold cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full home-btn-coral text-sm font-bold cursor-pointer disabled:opacity-50"
             >
               <Send className="w-4 h-4" />
               {sending ? "Sending..." : "Send Postcard"}
