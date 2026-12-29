@@ -212,8 +212,17 @@ async def sarvam_chat_complete(
     model: str = "sarvam-105b-conversations",
     max_tokens: int = 1024,
     temperature: float = 0.5,
+    messages: list[dict[str, str]] | None = None,
 ) -> str:
     """Call Sarvam AI /v2/chat/completions and return the assistant message content."""
+    chat_messages = (
+        messages
+        if messages is not None
+        else [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": prompt},
+        ]
+    )
     async with httpx.AsyncClient(timeout=25.0) as client:
         resp = await client.post(
             f"{settings.sarvam_base_url.rstrip('/')}/v2/chat/completions",
@@ -223,10 +232,7 @@ async def sarvam_chat_complete(
             },
             json={
                 "model": model,
-                "messages": [
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": prompt},
-                ],
+                "messages": chat_messages,
                 "max_tokens": max_tokens,
                 "temperature": temperature,
                 "response_format": {"type": "json_object"},

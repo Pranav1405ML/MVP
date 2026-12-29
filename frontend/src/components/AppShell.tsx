@@ -7,6 +7,7 @@ import {
   Bell,
   BookHeart,
   Eye,
+  Gamepad2,
   Heart,
   Home,
   LogOut,
@@ -16,6 +17,7 @@ import {
 } from "lucide-react";
 import { useApp } from "./AppContext";
 import { IncomingCallBanner } from "./IncomingCallBanner";
+import { IncomingGameBanner } from "./IncomingGameBanner";
 
 const NAV_ITEMS = [
   {
@@ -41,10 +43,17 @@ const NAV_ITEMS = [
   },
   {
     href: "/assistant",
-    label: "Prompts",
+    label: "Assistant",
     icon: Sparkles,
     activeBg: "bg-[var(--fm-pink-deep)] text-[#FFFBF4] shadow-md",
     dot: "bg-[var(--fm-pink-deep)]",
+  },
+  {
+    href: "/games",
+    label: "Games",
+    icon: Gamepad2,
+    activeBg: "bg-[var(--fm-lavender-deep)] text-[#FFFBF4] shadow-md",
+    dot: "bg-[var(--fm-lavender-deep)]",
   },
   {
     href: "/settings",
@@ -122,7 +131,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               aria-label={senior ? "Senior navigation" : "Main navigation"}
             >
               {(senior
-                ? [NAV_ITEMS[0], NAV_ITEMS[2], NAV_ITEMS[1], NAV_ITEMS[4]]
+                ? [NAV_ITEMS[0], NAV_ITEMS[2], NAV_ITEMS[1], NAV_ITEMS[3], NAV_ITEMS[4]]
                 : NAV_ITEMS
               ).map((item) => {
                 const active =
@@ -256,6 +265,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
 
         <IncomingCallBanner />
+        <IncomingGameBanner />
 
         <main
           className={
@@ -282,14 +292,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   { href: "/", label: "Call", icon: Home },
                   { href: "/reminders", label: "Planner", icon: Bell },
                   { href: "/memories", label: "Album", icon: BookHeart },
+                  { href: "/assistant", label: "Assistant", icon: Sparkles },
                   { href: "/settings", label: "Settings", icon: Settings },
                 ]
               : [
                   { href: "/", label: "Home", icon: Home },
                   { href: "/memories", label: "Album", icon: BookHeart },
                   { href: "/reminders", label: "Planner", icon: Bell },
-                  { href: "/assistant", label: "Prompts", icon: Sparkles },
-                  { href: "/family/new", label: "Add", icon: UserPlus },
+                  { href: "/assistant", label: "Assistant", icon: Sparkles },
+                  { href: "/games", label: "Games", icon: Gamepad2 },
                 ]
             ).map((item) => {
               const active =

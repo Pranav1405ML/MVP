@@ -410,6 +410,68 @@ class AssistantSummarizeResponse(BaseModel):
     note: str
 
 
+class AssistantReferencedMember(BaseModel):
+    id: str
+    name: str
+    relationship: str
+
+
+class AssistantAction(BaseModel):
+    type: Literal["call", "memories", "reminders"]
+    label: str
+    member_id: Optional[str] = None
+    member_name: Optional[str] = None
+
+
+class AssistantThreadCreate(BaseModel):
+    title: str = Field(default="", max_length=120)
+    focus_member_id: Optional[str] = None
+
+
+class AssistantThreadUpdate(BaseModel):
+    title: str = Field(..., min_length=1, max_length=120)
+
+
+class AssistantThread(BaseModel):
+    id: str
+    user_id: str
+    title: str
+    focus_member_id: Optional[str] = None
+    focus_member_name: Optional[str] = None
+    message_count: int = 0
+    last_message_preview: str = ""
+    created_at: str
+    updated_at: str
+
+
+class AssistantMessage(BaseModel):
+    id: str
+    thread_id: str
+    role: Literal["user", "assistant"]
+    content: str
+    referenced_members: List[AssistantReferencedMember] = Field(default_factory=list)
+    suggested_actions: List[AssistantAction] = Field(default_factory=list)
+    created_reminders: List[Reminder] = Field(default_factory=list)
+    mode: Literal["live", "demo"] = "demo"
+    provider: str = ""
+    created_at: str
+
+
+class AssistantThreadDetail(BaseModel):
+    thread: AssistantThread
+    messages: List[AssistantMessage]
+
+
+class AssistantChatRequest(BaseModel):
+    content: str = Field(..., min_length=1, max_length=3000)
+
+
+class AssistantChatResponse(BaseModel):
+    thread: AssistantThread
+    user_message: AssistantMessage
+    assistant_message: AssistantMessage
+
+
 CallSessionStatus = Literal["ringing", "accepted", "declined", "ended"]
 
 
@@ -490,3 +552,68 @@ class CallAudioChunk(BaseModel):
 class CallAudioPollResponse(BaseModel):
     latest_seq: int
     chunks: List[CallAudioChunk]
+
+
+GameType = Literal["scribble", "guess_word", "wordle", "riddler", "puzzler"]
+GameSessionStatus = Literal["waiting", "active", "finished"]
+GameInviteStatus = Literal["pending", "accepted", "dismissed", "declined"]
+
+
+class GameCreateRequest(BaseModel):
+    game_type: GameType
+    member_ids: List[str] = Field(default_factory=list, max_length=12)
+    rounds_total: int = Field(default=3, ge=1, le=8)
+    title: str = Field(default="", max_length=80)
+
+
+class GamePlayerView(BaseModel):
+    user_id: str
+    user_name: str
+    preferred_language: LanguageCode = "en-IN"
+    score: int = 0
+    joined_at: str
+
+
+class GameInviteView(BaseModel):
+    id: str
+    game_id: str
+    member_id: str
+    inviter_user_id: str
+    inviter_name: str
+    invitee_user_id: str
+    invitee_name: str
+    game_type: GameType
+    game_title: str = ""
+    game_status: GameSessionStatus = "waiting"
+    player_count: int = 1
+    status: GameInviteStatus
+    created_at: str
+    updated_at: str
+
+
+class GameSessionView(BaseModel):
+    id: str
+    room_id: str
+    game_type: GameType
+    title: str
+    host_user_id: str
+    host_name: str
+    status: GameSessionStatus
+    rounds_total: int
+    current_round: int
+    version: int
+    players: List[GamePlayerView] = Field(default_factory=list)
+    invites: List[GameInviteView] = Field(default_factory=list)
+    state: Dict[str, Any] = Field(default_factory=dict)
+    created_at: str
+    updated_at: str
+
+
+class GameActionRequest(BaseModel):
+    action: str = Field(..., min_length=1, max_length=40)
+    payload: Dict[str, Any] = Field(default_factory=dict)
+
+
+class GameRestartRequest(BaseModel):
+    game_type: Optional[GameType] = None
+    rounds_total: int = Field(default=3, ge=1, le=8)

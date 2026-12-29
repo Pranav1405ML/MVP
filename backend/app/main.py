@@ -15,6 +15,7 @@ from .routers import (
     auth,
     calls,
     family,
+    games,
     memories,
     postcards,
     reminders,
@@ -89,6 +90,7 @@ def create_app() -> FastAPI:
     app.include_router(postcards.router)
     app.include_router(voice.router)
     app.include_router(assistant.router)
+    app.include_router(games.router)
     app.include_router(ws.router)
 
     return app

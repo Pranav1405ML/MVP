@@ -199,6 +199,78 @@ def init_db(db_path: str | None = None) -> None:
                 created_at TEXT NOT NULL,
                 FOREIGN KEY (call_id) REFERENCES call_sessions(id) ON DELETE CASCADE
             );
+
+            CREATE TABLE IF NOT EXISTS assistant_threads (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                title TEXT NOT NULL,
+                focus_member_id TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS assistant_messages (
+                id TEXT PRIMARY KEY,
+                thread_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                role TEXT NOT NULL,
+                content TEXT NOT NULL,
+                referenced_members_json TEXT NOT NULL DEFAULT '[]',
+                suggested_actions_json TEXT NOT NULL DEFAULT '[]',
+                created_reminders_json TEXT NOT NULL DEFAULT '[]',
+                mode TEXT NOT NULL DEFAULT 'demo',
+                provider TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (thread_id) REFERENCES assistant_threads(id) ON DELETE CASCADE,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS game_sessions (
+                id TEXT PRIMARY KEY,
+                room_id TEXT NOT NULL,
+                game_type TEXT NOT NULL,
+                title TEXT NOT NULL DEFAULT '',
+                host_user_id TEXT NOT NULL,
+                host_name TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'waiting',
+                rounds_total INTEGER NOT NULL DEFAULT 3,
+                current_round INTEGER NOT NULL DEFAULT 0,
+                state_json TEXT NOT NULL DEFAULT '{}',
+                version INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                FOREIGN KEY (host_user_id) REFERENCES users(id) ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS game_players (
+                game_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                user_name TEXT NOT NULL,
+                preferred_language TEXT NOT NULL DEFAULT 'en-IN',
+                score INTEGER NOT NULL DEFAULT 0,
+                joined_at TEXT NOT NULL,
+                PRIMARY KEY (game_id, user_id),
+                FOREIGN KEY (game_id) REFERENCES game_sessions(id) ON DELETE CASCADE,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS game_invites (
+                id TEXT PRIMARY KEY,
+                game_id TEXT NOT NULL,
+                member_id TEXT NOT NULL,
+                inviter_user_id TEXT NOT NULL,
+                inviter_name TEXT NOT NULL,
+                invitee_user_id TEXT NOT NULL,
+                invitee_name TEXT NOT NULL,
+                game_type TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                FOREIGN KEY (game_id) REFERENCES game_sessions(id) ON DELETE CASCADE,
+                FOREIGN KEY (inviter_user_id) REFERENCES users(id) ON DELETE CASCADE,
+                FOREIGN KEY (invitee_user_id) REFERENCES users(id) ON DELETE CASCADE
+            );
             """
         )
 
@@ -242,6 +314,11 @@ def init_db(db_path: str | None = None) -> None:
             conn,
             "call_turns",
             [("attachments_json", "TEXT NOT NULL DEFAULT '[]'")],
+        )
+        _ensure_columns(
+            conn,
+            "assistant_messages",
+            [("created_reminders_json", "TEXT NOT NULL DEFAULT '[]'")],
         )
 
 

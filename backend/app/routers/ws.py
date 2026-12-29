@@ -69,3 +69,31 @@ async def call_room_ws(websocket: WebSocket, room_id: str) -> None:
             room_id,
             {"type": "peer-left", "room_id": room_id, "peer_count": remaining},
         )
+
+
+@router.websocket("/ws/game/{room_id}")
+async def game_room_ws(websocket: WebSocket, room_id: str) -> None:
+    channel = f"game:{room_id}"
+    peer_count = await manager.connect(channel, websocket)
+    await manager.broadcast(
+        channel,
+        {"type": "game-peer-joined", "room_id": room_id, "peer_count": peer_count},
+        sender=websocket,
+    )
+    try:
+        await websocket.send_text(
+            json.dumps({"type": "game-ready", "room_id": room_id, "peer_count": peer_count})
+        )
+        while True:
+            raw = await websocket.receive_text()
+            try:
+                msg = json.loads(raw)
+            except json.JSONDecodeError:
+                continue
+            await manager.broadcast(channel, msg, sender=websocket)
+    except WebSocketDisconnect:
+        remaining = manager.disconnect(channel, websocket)
+        await manager.broadcast(
+            channel,
+            {"type": "game-peer-left", "room_id": room_id, "peer_count": remaining},
+        )

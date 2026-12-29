@@ -1,81 +1,76 @@
 # Famili — Multilingual Voice-First Family Connection Platform
 
-**Famili** helps families separated by distance, busy schedules, and language barriers stay connected with real person-to-person calling, real-time multilingual voice translation, seamless original-voice switching, shared family memories, automatic check-in nudges, and free Gmail email alerts.
+**Famili** helps families separated by distance, busy schedules, and language barriers stay connected with real person-to-person calling, real-time multilingual voice translation, shared family memories, a personal cross-family AI assistant, smart check-in reminders, and multiplayer family mini games.
 
 ---
 
 ## What We Built
 
 ### 1. Multi-User Accounts & Family Circle (`/login`, `/welcome`, `/family/new`)
-- **Email + Phone Authentication**: Register and sign in with **Email + Phone Number + Password** (`POST /api/auth/register`, `POST /api/auth/login`).
-- **Clean Multi-User Isolation**: Zero fake/placeholder seed profiles—every account starts empty and builds its own family circle in SQLite.
-- **Account Matching**: Family member cards automatically match registered Famili users by email, phone number, or exact name so you can ring real people directly.
+- **Email + Phone Authentication**: Register and sign in using **Email + Phone Number + Password** (`POST /api/auth/register`, `POST /api/auth/login`).
+- **Per-User Data Isolation**: Clean empty state for every new user (zero fake placeholder data), stored in SQLite.
+- **Smart Account Matching**: Links family member cards to registered Famili accounts by email, phone number, or unique name for live calling and game invites.
 
 ### 2. Real-Time 2-Person Calling (`/call/[id]`, `/call/live/[callId]`)
-- **Live Incoming Call Pop-Ups**: Calling a registered family member rings their screen in real time with **Accept / Decline** (plus an optional incoming-call email alert).
-- **Continuous Mic Capture & Mute / Unmute**: Once connected, microphone capture starts automatically with voice-activity detection, audio-level feedback, speaker-echo suppression, and one-tap **Mute / Unmute**.
-- **Switch Anytime Between Original Voice & Translated Voice**:
-  - **Translated Voice (AI)**: Speaks and displays translated captions + audio using Sarvam AI (`saaras:v3` STT → `mayura:v1` Translate → `bulbul:v3` TTS) across **English, Hindi, Tamil, Telugu, Marathi, Kannada, Bengali, and Gujarati**.
-  - **Original Voice (No Filter)**: Streams continuous unfiltered live voice like a normal phone call—using direct **WebRTC P2P** (`/ws/call/{room_id}`) with an automatic **HTTP PCM audio relay** (`/api/calls/{id}/audio`) fallback so it still works across restrictive Wi-Fi/hotspot firewalls.
-  - **Listener-Driven Translation**: Your voice is only transcribed and translated when your partner has **Translated Voice (AI)** selected. When they switch to **Original Voice**, translation pauses automatically.
-- **In-Call File Sharing & Memories**: Share photos, videos, audio clips, and documents (`.pdf`, `.doc`, `.docx`, `.xls`, `.xlsx`, `.txt`, `.csv`) directly inside the call chat (`POST /api/calls/{id}/attachments`) and tap **Add to Memories** mid-call or post-call.
-- **Memory-to-Call Loop & AI Prompts**: Surfaces your latest memory with that person (`Last memory` + **Ask About This**) alongside AI conversation starters, silence breakers, and gentle check-in prompts.
+- **Incoming Call Pop-Ups**: Rings matched family members live with **Accept / Decline** (plus an optional incoming-call Gmail alert).
+- **Continuous Mic Capture & Mute / Unmute**: Automatically starts listening on connect with voice-activity detection, live level meter, speaker-echo suppression, and one-tap **Mute / Unmute**.
+- **Original Voice vs. Translated Voice Switcher**:
+  - **Translated Voice (AI)**: Sarvam AI (`saaras:v3` STT → `mayura:v1` Translate → `bulbul:v3` TTS) across **English, Hindi, Tamil, Telugu, Marathi, Kannada, Bengali, and Gujarati**.
+  - **Original Voice (No Filter)**: Continuous unfiltered voice like a normal phone call—via direct **WebRTC P2P** (`/ws/call/{room_id}`) with an automatic **HTTP PCM audio relay** (`/api/calls/{id}/audio`) fallback across strict Wi-Fi/hotspot networks.
+  - **Listener-Driven Translation**: Your voice is only transcribed and translated when your partner has **Translated Voice (AI)** selected.
+- **In-Call Media Sharing & Memory Loop**: Share images, videos, audio clips, and documents (`.pdf`, `.doc`, `.docx`, `.xls`, `.xlsx`, `.txt`, `.csv`) inline and save them to Memories (`Add to Memories`), while surfacing your latest memory with that person (`Last memory` + **Ask About This**).
 
 ### 3. Shared Two-Way Family Memory Journal (`/memories`)
-- **Mutual Consent Required**: Call memories and AI summaries are saved only when **both participants** explicitly consent.
-- **Synced Two-Way Vault**: Saved memories appear in both users' Memory Journals; either person can attach media, react (`❤️`, `🙏`, `😊`), or delete the entry.
-- **Structured Memory Types**: Organize moments as **Story / Blessing**, **Family Recipe**, **Care & Health Note**, or **Moment**.
-- **Senior "Listen to Memory Book" Mode**: Prominent **Play Story** button on every card plays attached voice notes or reads the memory aloud in the user's preferred language via Sarvam `bulbul:v3`.
+- **Mutual Consent Required**: Call memories and AI summaries are saved only when **both participants** consent.
+- **Two-Way Synced Vault**: Saved memories appear in both users' Memory Journals; either side can add photos/videos/audio/documents, react (`❤️`, `🙏`, `😊`), or delete.
+- **Structured Memory Types**: **Story / Blessing**, **Family Recipe**, **Care & Health Note**, and **Moment**.
+- **Senior "Play Story" Mode**: One-tap audio playback via attached voice notes or Sarvam `bulbul:v3` TTS in the user's preferred language.
 
-### 4. Smart Family Calendar, Auto Check-Ins & Voice Postcards (`/reminders`)
-- **Automatic Family-Wide Check-In Reminders**: Checks **every** added family member against their check-in frequency (default 3–4 days since last contact), automatically creates overdue check-in reminders when you visit the Dashboard/Calendar/Reminders, and runs a periodic background sweep every hour.
-- **Check-In Digest Emails**: Sends a single email digest listing all overdue family members (with a 24-hour cooldown per member, plus a manual **Check All Family & Email Due** trigger on `/reminders`).
-- **Auto-Resetting Recurring Reminders**: Finishing a real call automatically pushes recurring reminders forward from today so you aren't nagged right after catching up.
-- **Visual Monthly Calendar**: Displays upcoming scheduled calls, completed real calls, custom family events (`birthday`, `anniversary`, `checkup`, `custom`), and opt-in **Indian Festival** reminders (2 days ahead).
-- **10-Second Voice Postcards**: On busy days, record or type a quick translated audio postcard instead of dismissing a reminder—delivered to their dashboard while snoozing the reminder `+1 day`.
+### 4. Personal Family Assistant (`/assistant`)
+- **Private ChatGPT-Style Conversations**: Each user keeps separate saved personal chat threads (`assistant_threads`, `assistant_messages`) with auto-titling, inline rename, delete, voice mic input, and TTS **Listen** playback.
+- **Cross-Family Context**: Every reply is grounded across **all** of your added family members, consented memories, upcoming reminders, calendar events, and voice postcards—with strict privacy isolation per user.
+- **Creates Reminders on Request**: Ask *"Remind me to call Mom tomorrow at 7pm weekly"* and the Assistant schedules a real reminder directly in your Planner.
+- **Quick Call Prompts**: Includes a dedicated **Call Prompts** tab for 1-tap icebreakers and check-in suggestions.
 
-### 5. Free Gmail Email Notifications & Senior Accessibility (`/settings`)
-- **Free SMTP Delivery**: Supports Gmail App Passwords (`smtp.gmail.com` on port `465` SSL or `587` STARTTLS) for welcome emails, incoming call alerts, voice postcards, shared memories, manual reminder emails, and overdue check-in digests—with a **Send Test Email** button in Settings.
-- **Senior Mode & High Contrast**: Enlarges typography and touch targets, increases contrast, simplifies navigation, and keeps voice controls prominent.
-- **Auto Hotspot Detection**: Backend startup prints both your **Laptop URL** (`http://localhost:3000`) and detected **Mobile URL** (`http://<LAN_IP>:3000`) and automatically allows that LAN origin in CORS and Next.js.
+### 5. Smart Family Planner, Auto Check-Ins & Voice Postcards (`/reminders`)
+- **Family-Wide Auto Check-Ins**: Evaluates every added family member against their check-in cadence (e.g., every 3–4 days), creates overdue reminders automatically, and runs an hourly background sweep.
+- **Digest & Test Emails**: Sends a Gmail SMTP digest of overdue family members (24h cooldown, plus manual **Check All Family & Email Due** trigger).
+- **Auto-Resetting Reminders & Calendar**: Finishing a real call pushes recurring reminders forward from today; monthly calendar shows scheduled calls, completed calls, family events, and opt-in Indian festivals.
+- **10-Second Voice Postcards**: Send a quick translated voice note instead of dismissing a reminder on busy days.
 
----
+### 6. Multiplayer Family Mini Games (`/games`, `/games/[gameId]`)
+- **5 Built-In Games**:
+  - **Scribble**: Rotating Drawer picks 1 of 3 words, draws on a touch/mouse HTML5 canvas synced live, while family members race to guess.
+  - **Guess the Word**: Taboo-style clue giving with forbidden-word checking and optional 1-click **Translate Clue**.
+  - **Wordle**: Simultaneous 2+ player race on the same 5-letter secret word with live family emoji progress grids (`🟩🟨⬜`).
+  - **Riddler**: Timed multiplayer family riddle showdown with progressive hints.
+  - **Puzzler**: Fast-paced word scrambles, emoji phrase decoding, and classic sayings.
+- **Call-Style Invite Pop-Ups & Missed Inbox**: Invited family members receive an instant screen pop-up (`IncomingGameBanner`); dismissing or missing it keeps the invite waiting in the **Game Invites** inbox on `/games` while the room is open.
+- **2+ Players or Solo Test Mode**: Invite 1, 2, or more family members, or click **Play Solo (Test Mode)** to test any game immediately on a single account.
 
-## How to Use Famili
-
-### Quick 2-Minute Two-Person Demo Flow
-1. **Create two accounts** (for example, on your laptop and a second browser window or phone):
-   - Open `/login` → **Create Account** with **Name, Email, Phone Number, Password**, and preferred language (e.g., Pratik in **English**, Preeti/Mom in **Hindi**).
-2. **Add each other under Family** (`/family/new`):
-   - Enter their **Name**, **Relationship**, **Language**, matching **Email / Phone Number**, and check-in cadence (e.g., **Every 3 days**).
-3. **Start a call**:
-   - Click **Call Now** on their profile card. The second account receives a live **Incoming Call** popup (and an email if SMTP is configured) → click **Accept**.
-4. **Talk live & toggle voice modes**:
-   - Speak naturally right after connecting—your voice captures continuously, and **Mute / Unmute** pauses or resumes your mic anytime.
-   - Use **Translated Voice (AI)** to hear Sarvam AI's translated audio & live captions in your language, or switch to **Original Voice (No Filter)** to hear each other's continuous unfiltered voice directly.
-   - Use **Attach** to share an image, video, or PDF in call chat and click **Add to Memories** if you'd like to keep it.
-5. **Save a consented memory & check reminders**:
-   - End the call → check both consent boxes to save the conversation/media to the **Shared Memory Journal** (`/memories`), where both accounts can view or play it with **Play Story**.
-   - Open `/reminders` to switch between **Calendar** and **List** views, send a **Voice Postcard**, or click **Check All Family & Email Due** to trigger overdue check-in reminders across all added family members.
+### 7. Senior Accessibility & Free Gmail SMTP (`/settings`)
+- **Senior Mode & High Contrast**: Enlarges buttons and text, simplifies navigation, and keeps **Assistant** and **Play Story** easy to access.
+- **Gmail SMTP Integration**: Supports `smtp.gmail.com` (`465` SSL or `587` STARTTLS) using a Google App Password for welcome emails, call alerts, postcards, shared memories, and check-in digests.
 
 ---
 
-## Setup & Running Locally
+## Tech Stack
 
-### 1. Configure Environment Variables
-Copy `.env.example` to `.env` in the repository root:
+- **Frontend**: Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS v4, Lucide Icons
+- **Backend**: Python 3.11+, FastAPI, Uvicorn (`[standard]` + `websockets`), Pydantic v2, SQLite
+- **Voice & AI (Server-Side)**: Sarvam AI (`saaras:v3` STT, `mayura:v1` Translate, `bulbul:v3` TTS, `sarvam-105b-conversations` Chat), optional Gemini (`gemini-2.0-flash`), plus clearly labeled `mode: "demo"` fallback when API keys are omitted.
 
+---
+
+## Local Development Setup
+
+### 1. Environment Variables
 ```powershell
 Copy-Item .env.example .env
 ```
+Set `SARVAM_API_KEY`, `AUTH_SECRET`, and (optionally) Gmail SMTP variables (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`) in `.env`.
 
-Key variables in `.env`:
-- `SARVAM_API_KEY`: Enables live Sarvam AI STT (`saaras:v3`), Translate (`mayura:v1`), TTS (`bulbul:v3`), and Chat (`sarvam-105b-conversations`). When omitted, endpoints transparently report `mode: "demo"` and use browser `speechSynthesis` fallback.
-- `GEMINI_API_KEY` *(optional)*: Fallback LLM if preferred over Sarvam Chat for assistant prompts/summaries.
-- `SMTP_HOST` (or `SMTP_SERVER`), `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` *(optional)*: Enable free email delivery via your own Gmail account using a Google **App Password** (Port `465` for SSL or `587` for STARTTLS).
-
-### 2. Start Backend (FastAPI)
-
+### 2. Backend (FastAPI)
 ```powershell
 cd backend
 uv venv .venv
@@ -83,28 +78,47 @@ uv pip install --python .\.venv\Scripts\python.exe -r requirements.txt
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-### 3. Start Frontend (Next.js)
-
+### 3. Frontend (Next.js)
 ```powershell
 cd frontend
 npm install
 npm run dev -- -H 0.0.0.0
 ```
 
-Or start both together on Windows using:
+Or launch both together on Windows using `.\start.ps1` (uses `.\venv\Scripts\python.exe` or `.\.venv\Scripts\python.exe` matching your local venv).
 
-```powershell
-.\start.ps1
-```
+---
 
-> **Note on Mobile Hotspot & Browser Mic Access:** Modern browsers only enable microphone capture (`navigator.mediaDevices.getUserMedia`) on `localhost` or `HTTPS`. When testing from a phone over a plain HTTP LAN IP (`http://<LAN_IP>:3000`), receiving audio (Original & Translated Voice), text messaging, and file sharing all work out of the box; enabling phone mic capture requires HTTPS or Chrome's insecure-origin flag for your LAN IP.
+## Production Deployment (Vercel Frontend + Render Backend)
+
+### 1. Deploy Backend (`backend/`) on Render
+Create a **Web Service** from `Pranav1405ML/MVP` (`main` branch):
+- **Root Directory**: `backend`
+- **Runtime**: `Python 3`
+- **Build Command**: `pip install -r requirements.txt`
+- **Start Command**: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+- **Environment Variables**:
+  - `AUTH_SECRET` = strong random secret
+  - `SARVAM_API_KEY` = your Sarvam key *(optional for demo mode)*
+  - `APP_BASE_URL` = `https://your-vercel-app.vercel.app`
+  - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` *(optional Gmail App Password)*
+  - `DATABASE_PATH` = *(optional; attach a Render Persistent Disk e.g. `/var/data/famili.db` if you want SQLite & uploaded `memory_media` to persist across redeploys/restarts)*
+- **Prevent Render Free-Tier Sleep**: Point a free external monitor (such as `cron-job.org` or `UptimeRobot`) to `GET https://your-render-service.onrender.com/api/health` every **10 minutes** (read-only health check, zero side effects).
+
+### 2. Deploy Frontend (`frontend/`) on Vercel
+Import `Pranav1405ML/MVP` (`main` branch) on Vercel:
+- **Root Directory**: `frontend`
+- **Framework Preset**: `Next.js` *(default build/install/output settings)*
+- **Environment Variables**:
+  - `NEXT_PUBLIC_API_URL` = `https://your-render-service.onrender.com` *(no trailing slash; automatically enables HTTPS + `wss://` WebSockets for calls and games)*
+  - `BACKEND_URL` = `https://your-render-service.onrender.com` *(enables same-origin `/api/*` rewrites)*
 
 ---
 
 ## Running Checks & Tests
 
 ```powershell
-# Backend test suite (13 tests)
+# Backend test suite (16 tests)
 cd backend
 .\.venv\Scripts\python.exe -m pytest -v
 

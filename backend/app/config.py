@@ -9,7 +9,8 @@ from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-ROOT_DIR = Path(__file__).resolve().parents[2]
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+ROOT_DIR = BACKEND_DIR.parent
 
 
 def detect_lan_ip() -> Optional[str]:
@@ -36,14 +37,14 @@ class Settings(BaseSettings):
     """Server-side application settings loaded from environment variables."""
 
     model_config = SettingsConfigDict(
-        env_file=(str(ROOT_DIR / ".env"), str(ROOT_DIR / "backend" / ".env")),
+        env_file=(str(ROOT_DIR / ".env"), str(BACKEND_DIR / ".env")),
         env_file_encoding="utf-8",
         extra="ignore",
     )
 
     backend_host: str = "0.0.0.0"
     backend_port: int = 8000
-    database_path: str = str(ROOT_DIR / "backend" / "data" / "call_family_more.db")
+    database_path: str = str(BACKEND_DIR / "data" / "call_family_more.db")
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     cors_origin_regex: str = r"https://.*\.vercel\.app"
     auth_secret: str = "cfm-local-dev-secret-change-in-env"

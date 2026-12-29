@@ -798,3 +798,326 @@ def test_raw_audio_relay_for_original_voice(client: TestClient):
         f"/api/calls/{call['id']}/sync?after_seq=0", headers=h_pratik
     ).json()
     assert synced_caller["session"]["callee_listen_mode"] == "original"
+
+
+def test_assistant_personal_threads_cross_family_context_and_isolation(client: TestClient):
+    pratik = _register_user(client, "Pratik", "pratik_ai@example.com", "9811111199")
+    preeti = _register_user(client, "Preeti", "preeti_ai@example.com", "9822222299")
+    h_pratik = {"Authorization": f"Bearer {pratik['access_token']}"}
+    h_preeti = {"Authorization": f"Bearer {preeti['access_token']}"}
+
+    mom = client.post(
+        "/api/family",
+        headers=h_pratik,
+        json={
+            "name": "Sunita",
+            "relationship": "Mom",
+            "preferred_language": "hi-IN",
+            "interests": ["Gardening", "Aloo Paratha"],
+        },
+    ).json()
+    dad = client.post(
+        "/api/family",
+        headers=h_pratik,
+        json={
+            "name": "Rajesh",
+            "relationship": "Dad",
+            "preferred_language": "mr-IN",
+            "interests": ["Morning walks", "Cricket"],
+        },
+    ).json()
+
+    client.post(
+        "/api/memories",
+        headers=h_pratik,
+        json={
+            "member_id": mom["id"],
+            "title": "Mom's Mango Pickle Recipe",
+            "notes": "Use mustard oil and sun-dry raw mangoes for 3 days.",
+            "memory_type": "recipe",
+            "caller_consent": True,
+            "callee_consent": True,
+        },
+    )
+
+    # Create a personal chat thread and ask across ALL family members
+    t1 = client.post(
+        "/api/assistant/threads",
+        headers=h_pratik,
+        json={"title": ""},
+    )
+    assert t1.status_code == 201
+    thread_id = t1.json()["id"]
+
+    msg_res = client.post(
+        f"/api/assistant/threads/{thread_id}/messages",
+        headers=h_pratik,
+        json={"content": "What recipe memories do we have for Mom and how is Dad doing?"},
+    )
+    assert msg_res.status_code == 201
+    body = msg_res.json()
+    assert body["thread"]["title"] != "New Family Chat"
+    assert "Mango Pickle" in body["assistant_message"]["content"]
+    ref_names = {m["name"] for m in body["assistant_message"]["referenced_members"]}
+    assert "Sunita" in ref_names
+    action_types = {a["type"] for a in body["assistant_message"]["suggested_actions"]}
+    assert "memories" in action_types or "call" in action_types
+
+    # Assistant can create real reminders in Planner when asked
+    rem_msg = client.post(
+        f"/api/assistant/threads/{thread_id}/messages",
+        headers=h_pratik,
+        json={"content": "Remind me to call Mom tomorrow at 7pm weekly"},
+    )
+    assert rem_msg.status_code == 201
+    rem_body = rem_msg.json()
+    created_rems = rem_body["assistant_message"]["created_reminders"]
+    assert len(created_rems) == 1
+    assert created_rems[0]["member_id"] == mom["id"]
+    assert created_rems[0]["cadence"] == "weekly"
+    assert "T19:00" in created_rems[0]["scheduled_for"]
+
+    all_rems = client.get("/api/reminders", headers=h_pratik).json()
+    assert any(r["id"] == created_rems[0]["id"] for r in all_rems)
+    # Preeti does NOT receive Pratik's assistant-created reminder
+    assert client.get("/api/reminders", headers=h_preeti).json() == []
+
+    # Rename and verify thread list
+    renamed = client.put(
+        f"/api/assistant/threads/{thread_id}",
+        headers=h_pratik,
+        json={"title": "Family Recipes & Check-ins"},
+    )
+    assert renamed.status_code == 200
+    assert renamed.json()["title"] == "Family Recipes & Check-ins"
+    assert len(client.get("/api/assistant/threads", headers=h_pratik).json()) == 1
+
+    # Strict multi-user privacy: Preeti cannot see or access Pratik's thread or family context
+    assert client.get("/api/assistant/threads", headers=h_preeti).json() == []
+    assert (
+        client.get(f"/api/assistant/threads/{thread_id}", headers=h_preeti).status_code
+        == 404
+    )
+    assert (
+        client.post(
+            f"/api/assistant/threads/{thread_id}/messages",
+            headers=h_preeti,
+            json={"content": "Tell me about Sunita"},
+        ).status_code
+        == 404
+    )
+
+    # Preeti's own assistant thread knows zero of Pratik's private circle
+    t_preeti = client.post(
+        "/api/assistant/threads", headers=h_preeti, json={"title": "My Chat"}
+    ).json()
+    preeti_reply = client.post(
+        f"/api/assistant/threads/{t_preeti['id']}/messages",
+        headers=h_preeti,
+        json={"content": "Tell me about Sunita's recipe"},
+    ).json()
+    assert "Mango Pickle" not in preeti_reply["assistant_message"]["content"]
+
+    # Delete Pratik's thread
+    del_res = client.delete(
+        f"/api/assistant/threads/{thread_id}", headers=h_pratik
+    )
+    assert del_res.status_code == 200
+    assert client.get("/api/assistant/threads", headers=h_pratik).json() == []
+
+
+def test_multiplayer_games_invites_missed_inbox_and_all_five_games(client: TestClient):
+    pratik = _register_user(client, "Pratik", "pratik_g@example.com", "9811111901")
+    preeti = _register_user(client, "Preeti", "preeti_g@example.com", "9822222901")
+    mom = _register_user(client, "Sunita", "mom_g@example.com", "9833333901")
+    h_pratik = {"Authorization": f"Bearer {pratik['access_token']}"}
+    h_preeti = {"Authorization": f"Bearer {preeti['access_token']}"}
+    h_mom = {"Authorization": f"Bearer {mom['access_token']}"}
+
+    c_preeti = client.post(
+        "/api/family",
+        headers=h_pratik,
+        json={"name": "Preeti", "relationship": "Sister", "preferred_language": "hi-IN", "phone_hint": "9822222901"},
+    ).json()
+    c_mom = client.post(
+        "/api/family",
+        headers=h_pratik,
+        json={"name": "Sunita", "relationship": "Mom", "preferred_language": "hi-IN", "phone_hint": "9833333901"},
+    ).json()
+
+    # 1. Create a 3-player Scribble room & send invites to both Preeti and Mom
+    created = client.post(
+        "/api/games",
+        headers=h_pratik,
+        json={
+            "game_type": "scribble",
+            "member_ids": [c_preeti["id"], c_mom["id"]],
+            "rounds_total": 2,
+        },
+    )
+    assert created.status_code == 201
+    game_id = created.json()["id"]
+
+    # Both invitees see the pending popup invite
+    preeti_popups = client.get("/api/games/invites/pending", headers=h_preeti).json()
+    assert len(preeti_popups) == 1
+    assert preeti_popups[0]["game_id"] == game_id
+
+    # Preeti dismisses the popup ("missed/later") -> removed from popup, kept in /invites inbox
+    client.post(f"/api/games/invites/{preeti_popups[0]['id']}/dismiss", headers=h_preeti)
+    assert client.get("/api/games/invites/pending", headers=h_preeti).json() == []
+    missed = client.get("/api/games/invites", headers=h_preeti).json()
+    assert len(missed) == 1 and missed[0]["game_id"] == game_id
+
+    # Both Preeti and Mom join (3 players total)
+    client.post(f"/api/games/{game_id}/join", headers=h_preeti)
+    joined_mom = client.post(f"/api/games/{game_id}/join", headers=h_mom).json()
+    assert len(joined_mom["players"]) == 3
+
+    # Start Scribble: Drawer chooses a word, secret is hidden from Guessers
+    started = client.post(f"/api/games/{game_id}/start", headers=h_pratik).json()
+    assert started["status"] == "active"
+    drawer_choices = started["state"]["word_choices"]
+    assert len(drawer_choices) == 3
+    preeti_view = client.get(f"/api/games/{game_id}/sync", headers=h_preeti).json()
+    assert preeti_view["state"]["secret_word"] is None
+    assert preeti_view["state"]["word_choices"] == []
+
+    picked_word = drawer_choices[0]
+    client.post(
+        f"/api/games/{game_id}/action",
+        headers=h_pratik,
+        json={"action": "choose_word", "payload": {"word": picked_word}},
+    )
+    client.post(
+        f"/api/games/{game_id}/action",
+        headers=h_pratik,
+        json={"action": "draw_stroke", "payload": {"stroke": {"color": "#2B221D", "width": 4, "points": [[10, 10], [50, 50]]}}},
+    )
+    # Preeti & Mom guess correctly -> advances round_end & awards points
+    client.post(
+        f"/api/games/{game_id}/action",
+        headers=h_preeti,
+        json={"action": "submit_guess", "payload": {"guess": picked_word}},
+    )
+    after_all = client.post(
+        f"/api/games/{game_id}/action",
+        headers=h_mom,
+        json={"action": "submit_guess", "payload": {"guess": picked_word}},
+    ).json()
+    assert after_all["state"]["phase"] == "round_end"
+    assert any(p["score"] > 0 for p in after_all["players"])
+
+    # 2. Switch same group to Guess the Word (forbidden word validation + clueing)
+    gw = client.post(
+        f"/api/games/{game_id}/restart",
+        headers=h_pratik,
+        json={"game_type": "guess_word", "rounds_total": 1},
+    ).json()
+    target = gw["state"]["target_word"]
+    forbidden_word = gw["state"]["forbidden"][0]
+    assert client.get(f"/api/games/{game_id}/sync", headers=h_preeti).json()["state"]["target_word"] is None
+    bad_clue = client.post(
+        f"/api/games/{game_id}/action",
+        headers=h_pratik,
+        json={"action": "submit_clue", "payload": {"clue": f"It has {forbidden_word}"}},
+    )
+    assert bad_clue.status_code == 400
+    ok_clue = client.post(
+        f"/api/games/{game_id}/action",
+        headers=h_pratik,
+        json={"action": "submit_clue", "payload": {"clue": "A lovely family clue"}},
+    )
+    assert ok_clue.status_code == 200
+    gw_solved = client.post(
+        f"/api/games/{game_id}/action",
+        headers=h_preeti,
+        json={"action": "submit_guess", "payload": {"guess": target}},
+    ).json()
+    assert preeti["user"]["id"] in gw_solved["state"]["solved_user_ids"]
+
+    # 3. Switch to Wordle -> secret hidden while playing, tile marks returned
+    wd = client.post(
+        f"/api/games/{game_id}/restart",
+        headers=h_pratik,
+        json={"game_type": "wordle", "rounds_total": 1},
+    ).json()
+    assert wd["state"]["secret_word"] is None
+    guess_res = client.post(
+        f"/api/games/{game_id}/action",
+        headers=h_pratik,
+        json={"action": "submit_guess", "payload": {"word": "HEART"}},
+    )
+    assert guess_res.status_code == 200
+    assert len(guess_res.json()["state"]["my_board"]["guesses"]) == 1
+    assert len(guess_res.json()["state"]["my_board"]["guesses"][0]["marks"]) == 5
+
+    # 4. Switch to Riddler -> reveal hint & solve
+    rd = client.post(
+        f"/api/games/{game_id}/restart",
+        headers=h_pratik,
+        json={"game_type": "riddler", "rounds_total": 1},
+    ).json()
+    assert rd["state"]["answer"] is None
+    hint_res = client.post(
+        f"/api/games/{game_id}/action",
+        headers=h_preeti,
+        json={"action": "reveal_hint", "payload": {}},
+    ).json()
+    assert hint_res["state"]["hint_revealed"] is True
+    assert hint_res["state"]["hint"]
+
+    # 5. Switch to Puzzler -> prompt + scrambled visible, answer hidden
+    pz = client.post(
+        f"/api/games/{game_id}/restart",
+        headers=h_pratik,
+        json={"game_type": "puzzler", "rounds_total": 1},
+    ).json()
+    assert pz["state"]["answer"] is None
+    assert pz["state"]["prompt"]
+    assert pz["state"]["scrambled"]
+
+
+def test_solo_game_mode_for_testing_all_games(client: TestClient):
+    solo_user = _register_user(client, "SoloTester", "solo_g@example.com", "9844444901")
+    h_solo = {"Authorization": f"Bearer {solo_user['access_token']}"}
+
+    # Start Scribble directly in Solo mode (empty member_ids -> starts active immediately)
+    solo_game = client.post(
+        "/api/games",
+        headers=h_solo,
+        json={"game_type": "scribble", "member_ids": [], "rounds_total": 2},
+    )
+    assert solo_game.status_code == 201
+    sg = solo_game.json()
+    assert sg["status"] == "active"
+    assert len(sg["players"]) == 1
+
+    word = sg["state"]["word_choices"][0]
+    client.post(
+        f"/api/games/{sg['id']}/action",
+        headers=h_solo,
+        json={"action": "choose_word", "payload": {"word": word}},
+    )
+    # Solo player can test guessing their own Scribble drawing
+    solved = client.post(
+        f"/api/games/{sg['id']}/action",
+        headers=h_solo,
+        json={"action": "submit_guess", "payload": {"guess": word}},
+    ).json()
+    assert solved["state"]["phase"] == "round_end"
+    assert solved["players"][0]["score"] > 0
+
+    # Solo restart into Guess the Word also allows self-testing guess
+    gw_solo = client.post(
+        f"/api/games/{sg['id']}/restart",
+        headers=h_solo,
+        json={"game_type": "guess_word", "rounds_total": 1},
+    ).json()
+    target = gw_solo["state"]["target_word"]
+    gw_solved = client.post(
+        f"/api/games/{sg['id']}/action",
+        headers=h_solo,
+        json={"action": "submit_guess", "payload": {"guess": target}},
+    ).json()
+    assert gw_solved["state"]["phase"] == "round_end"

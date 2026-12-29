@@ -1,5 +1,8 @@
 import {
+  AssistantChatResponse,
   AssistantStarterResponse,
+  AssistantThread,
+  AssistantThreadDetail,
   AuthResponse,
   CalendarResponse,
   CallSession,
@@ -11,6 +14,9 @@ import {
   FamilyEventType,
   FamilyMember,
   FamilyMemberInput,
+  GameInviteView,
+  GameSessionView,
+  GameType,
   LanguageCode,
   ListenMode,
   LoginInput,
@@ -356,6 +362,37 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  listAssistantThreads: () =>
+    apiFetch<AssistantThread[]>("/api/assistant/threads"),
+  createAssistantThread: (payload: {
+    title?: string;
+    focus_member_id?: string | null;
+  }) =>
+    apiFetch<AssistantThread>("/api/assistant/threads", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getAssistantThread: (threadId: string) =>
+    apiFetch<AssistantThreadDetail>(`/api/assistant/threads/${threadId}`),
+  renameAssistantThread: (threadId: string, title: string) =>
+    apiFetch<AssistantThread>(`/api/assistant/threads/${threadId}`, {
+      method: "PUT",
+      body: JSON.stringify({ title }),
+    }),
+  deleteAssistantThread: (threadId: string) =>
+    apiFetch<{ deleted: boolean; id: string }>(
+      `/api/assistant/threads/${threadId}`,
+      { method: "DELETE" }
+    ),
+  sendAssistantMessage: (threadId: string, content: string) =>
+    apiFetch<AssistantChatResponse>(
+      `/api/assistant/threads/${threadId}/messages`,
+      {
+        method: "POST",
+        body: JSON.stringify({ content }),
+      }
+    ),
+
   startCall: (memberId: string) =>
     apiFetch<CallSession>("/api/calls/start", {
       method: "POST",
@@ -417,4 +454,51 @@ export const api = {
         mime_type: string;
       }>;
     }>(`/api/calls/${callId}/audio?after_seq=${afterSeq}`),
+
+  listGames: () => apiFetch<GameSessionView[]>("/api/games"),
+  listPendingGameInvites: () =>
+    apiFetch<GameInviteView[]>("/api/games/invites/pending"),
+  listGameInvites: () => apiFetch<GameInviteView[]>("/api/games/invites"),
+  createGame: (payload: {
+    game_type: GameType;
+    member_ids: string[];
+    rounds_total?: number;
+    title?: string;
+  }) =>
+    apiFetch<GameSessionView>("/api/games", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getGame: (gameId: string) => apiFetch<GameSessionView>(`/api/games/${gameId}`),
+  syncGame: (gameId: string) =>
+    apiFetch<GameSessionView>(`/api/games/${gameId}/sync`),
+  joinGame: (gameId: string) =>
+    apiFetch<GameSessionView>(`/api/games/${gameId}/join`, { method: "POST" }),
+  dismissGameInvite: (inviteId: string) =>
+    apiFetch<GameInviteView>(`/api/games/invites/${inviteId}/dismiss`, {
+      method: "POST",
+    }),
+  declineGameInvite: (inviteId: string) =>
+    apiFetch<GameInviteView>(`/api/games/invites/${inviteId}/decline`, {
+      method: "POST",
+    }),
+  startGame: (gameId: string) =>
+    apiFetch<GameSessionView>(`/api/games/${gameId}/start`, { method: "POST" }),
+  performGameAction: (
+    gameId: string,
+    action: string,
+    payload: Record<string, unknown> = {}
+  ) =>
+    apiFetch<GameSessionView>(`/api/games/${gameId}/action`, {
+      method: "POST",
+      body: JSON.stringify({ action, payload }),
+    }),
+  restartGame: (
+    gameId: string,
+    payload: { game_type?: GameType; rounds_total?: number }
+  ) =>
+    apiFetch<GameSessionView>(`/api/games/${gameId}/restart`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };

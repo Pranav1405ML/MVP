@@ -296,6 +296,55 @@ export interface AssistantStarterResponse {
   note: string;
 }
 
+export interface AssistantReferencedMember {
+  id: string;
+  name: string;
+  relationship: string;
+}
+
+export interface AssistantAction {
+  type: "call" | "memories" | "reminders";
+  label: string;
+  member_id?: string | null;
+  member_name?: string | null;
+}
+
+export interface AssistantThread {
+  id: string;
+  user_id: string;
+  title: string;
+  focus_member_id?: string | null;
+  focus_member_name?: string | null;
+  message_count: number;
+  last_message_preview: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AssistantMessage {
+  id: string;
+  thread_id: string;
+  role: "user" | "assistant";
+  content: string;
+  referenced_members: AssistantReferencedMember[];
+  suggested_actions: AssistantAction[];
+  created_reminders?: Reminder[];
+  mode: "live" | "demo";
+  provider: string;
+  created_at: string;
+}
+
+export interface AssistantThreadDetail {
+  thread: AssistantThread;
+  messages: AssistantMessage[];
+}
+
+export interface AssistantChatResponse {
+  thread: AssistantThread;
+  user_message: AssistantMessage;
+  assistant_message: AssistantMessage;
+}
+
 export type CallSessionStatus = "ringing" | "accepted" | "declined" | "ended";
 export type ListenMode = "translated" | "original";
 
@@ -337,4 +386,51 @@ export interface CallTurnEvent {
 export interface CallSyncResponse {
   session: CallSession;
   turns: CallTurnEvent[];
+}
+
+export type GameType = "scribble" | "guess_word" | "wordle" | "riddler" | "puzzler";
+export type GameSessionStatus = "waiting" | "active" | "finished";
+export type GameInviteStatus = "pending" | "accepted" | "dismissed" | "declined";
+
+export interface GamePlayerView {
+  user_id: string;
+  user_name: string;
+  preferred_language: LanguageCode;
+  score: number;
+  joined_at: string;
+}
+
+export interface GameInviteView {
+  id: string;
+  game_id: string;
+  member_id: string;
+  inviter_user_id: string;
+  inviter_name: string;
+  invitee_user_id: string;
+  invitee_name: string;
+  game_type: GameType;
+  game_title: string;
+  game_status: GameSessionStatus;
+  player_count: number;
+  status: GameInviteStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GameSessionView {
+  id: string;
+  room_id: string;
+  game_type: GameType;
+  title: string;
+  host_user_id: string;
+  host_name: string;
+  status: GameSessionStatus;
+  rounds_total: number;
+  current_round: number;
+  version: number;
+  players: GamePlayerView[];
+  invites: GameInviteView[];
+  state: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
 }
