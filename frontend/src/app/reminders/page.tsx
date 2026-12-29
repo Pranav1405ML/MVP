@@ -219,9 +219,22 @@ export default function RemindersPage() {
   const selectedDayItems = itemsByDate[selectedDay] || [];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-display text-3xl font-bold">Family Calendar</h1>
+    <div className="space-y-6 animate-warm-fade-up">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--fm-orange-ink)]">
+            <CalendarDays className="w-3.5 h-3.5 text-[var(--fm-orange)]" />
+            Family Planner
+          </span>
+          <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[var(--fm-ink)]">
+            Calendar &amp; Reminders
+          </h1>
+          {!senior && (
+            <p className="text-sm text-[var(--fm-muted)]">
+              Birthdays, gentle check-ins, festivals, and quick voice postcards.
+            </p>
+          )}
+        </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {!senior && members.length > 0 && (
@@ -278,13 +291,15 @@ export default function RemindersPage() {
         </div>
       </div>
 
-      {/* Upcoming Special Occasion / Festival Nudge */}
+      {/* Upcoming Special Occasion / Festival Nudge — Bold Coral/Sunshine Banner */}
       {calendarData?.upcoming_events && calendarData.upcoming_events.length > 0 && (
-        <div className="rounded-[12px] bg-[var(--cfm-marigold-soft)] border border-[var(--cfm-marigold-border-soft)] px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--cfm-marigold-ink)]">
-            <Sparkles className="w-4 h-4 text-[var(--cfm-coral)]" />
+        <div className="rounded-[24px] bg-[var(--fm-sun)] border-2 border-[#E6B83E] px-6 py-4 flex flex-wrap items-center justify-between gap-3 shadow-[var(--shadow-soft)]">
+          <div className="flex items-center gap-3 text-sm sm:text-base font-bold text-[var(--fm-ink)]">
+            <div className="w-10 h-10 rounded-[14px] bg-[#FFF8ED] text-[var(--fm-coral-deep)] flex items-center justify-center shrink-0">
+              <Sparkles className="w-5 h-5" />
+            </div>
             <span>
-              Coming up: <strong>{calendarData.upcoming_events[0].title}</strong> (
+              Coming up: <strong className="font-display text-lg">{calendarData.upcoming_events[0].title}</strong> (
               {calendarData.upcoming_events[0].date}) — {calendarData.upcoming_events[0].subtitle}
             </span>
           </div>
@@ -294,7 +309,7 @@ export default function RemindersPage() {
       {/* Calendar View */}
       {view === "calendar" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <section className="lg:col-span-8 rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-4 sm:p-5 shadow-sm space-y-4">
+          <section className="lg:col-span-8 rounded-[30px] bg-[var(--fm-cream-2)] border-2 border-[var(--fm-border)] p-5 sm:p-6 shadow-[var(--shadow-card)] space-y-4">
             <div className="flex items-center justify-between">
               <button
                 type="button"
@@ -348,14 +363,14 @@ export default function RemindersPage() {
                         <span
                           key={it.id}
                           title={it.title}
-                          className={`w-2 h-2 rounded-full ${
+                          className={`w-2.5 h-2.5 rounded-full ${
                             it.kind === "completed_call"
-                              ? "bg-[var(--cfm-sage)]"
+                              ? "bg-[var(--fm-leaf)]"
                               : it.kind === "reminder"
-                              ? "bg-[var(--cfm-coral)]"
+                              ? "bg-[var(--fm-coral)]"
                               : it.kind === "festival"
-                              ? "bg-[var(--cfm-marigold)]"
-                              : "bg-[var(--cfm-navy)]"
+                              ? "bg-[var(--fm-sun)]"
+                              : "bg-[var(--fm-lavender)]"
                           }`}
                         />
                       ))}
@@ -365,31 +380,31 @@ export default function RemindersPage() {
               })}
             </div>
 
-            <div className="flex flex-wrap gap-4 text-[11px] font-semibold text-[var(--cfm-navy-muted)] pt-2 border-t border-[var(--cfm-border)]">
+            <div className="flex flex-wrap gap-4 text-[11px] font-bold text-[var(--fm-muted)] pt-2 border-t border-[var(--fm-border)]">
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[var(--cfm-coral)]" /> Scheduled Call
+                <span className="w-2.5 h-2.5 rounded-full bg-[var(--fm-coral)]" /> Scheduled Call
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[var(--cfm-sage)]" /> Completed Call
+                <span className="w-2.5 h-2.5 rounded-full bg-[var(--fm-leaf)]" /> Completed Call
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[var(--cfm-navy)]" /> Birthday / Event
+                <span className="w-2.5 h-2.5 rounded-full bg-[var(--fm-lavender)]" /> Birthday / Event
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[var(--cfm-marigold)]" /> Festival
+                <span className="w-2.5 h-2.5 rounded-full bg-[var(--fm-sun)]" /> Festival
               </span>
             </div>
           </section>
 
-          {/* Selected Day Agenda */}
-          <aside className="lg:col-span-4 rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm space-y-4">
+          {/* Selected Day Agenda — Bold Deep Forest Surface */}
+          <aside className="lg:col-span-4 rounded-[30px] bg-[var(--fm-forest)] text-[#FFF8ED] p-5 sm:p-6 shadow-[var(--shadow-card)] space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-lg font-bold">{selectedDay}</h3>
+              <h3 className="font-display text-xl font-extrabold text-[#FFF8ED]">{selectedDay}</h3>
               {!senior && (
                 <button
                   type="button"
                   onClick={() => setShowEventForm((s) => !s)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-[10px] bg-[var(--cfm-cream)] border border-[var(--cfm-border)] text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[var(--fm-sun)] text-[var(--fm-sun-ink)] text-xs font-extrabold cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Add Date
@@ -400,7 +415,7 @@ export default function RemindersPage() {
             {showEventForm && (
               <form
                 onSubmit={handleCreateEvent}
-                className="rounded-[12px] bg-[var(--cfm-cream)] border border-[var(--cfm-border)] p-3 space-y-2.5"
+                className="rounded-[18px] bg-[#FFF8ED] text-[#2B221D] p-3.5 space-y-2.5"
               >
                 <input
                   type="text"
@@ -444,15 +459,15 @@ export default function RemindersPage() {
             )}
 
             {selectedDayItems.length === 0 ? (
-              <p className="text-xs text-[var(--cfm-navy-muted)] py-4">
-                Nothing scheduled for this day.
-              </p>
+              <div className="rounded-[18px] bg-[#FFF8ED]/12 border border-[#FFF8ED]/20 p-5 text-xs font-medium text-[#FFF8ED]/85">
+                Nothing scheduled for this day yet. Add a birthday or plan a quick hello!
+              </div>
             ) : (
               <div className="space-y-2.5">
                 {selectedDayItems.map((it) => (
                   <div
                     key={it.id}
-                    className="rounded-[12px] bg-[var(--cfm-cream)] border border-[var(--cfm-border)] p-3 space-y-1.5"
+                    className="rounded-[18px] bg-[#FFF8ED] text-[#2B221D] p-3.5 space-y-1.5"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[10px] font-bold uppercase text-[var(--cfm-coral)]">

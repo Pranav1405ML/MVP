@@ -96,9 +96,20 @@ export default function AssistantPage() {
   const memberLangMeta = getLanguageMeta(activeMember?.preferred_language);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-display text-3xl font-bold">Conversation Assistant</h1>
+    <div className="space-y-6 animate-warm-fade-up">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--fm-sun-ink)]">
+            <Sparkles className="w-3.5 h-3.5 text-[var(--fm-orange)]" />
+            Conversation Starters
+          </span>
+          <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[var(--fm-ink)]">
+            Warm Prompts
+          </h1>
+          <p className="text-sm text-[var(--fm-muted)]">
+            Thoughtful things to ask when you want a meaningful chat across languages.
+          </p>
+        </div>
         {members.length > 0 && <ModeBadge mode={mode} compact />}
       </div>
 
@@ -170,10 +181,16 @@ export default function AssistantPage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {starters.map((st) => (
+            {starters.map((st, idx) => (
               <div
                 key={st.id}
-                className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm flex flex-col justify-between space-y-4"
+                className="rounded-[28px] border-2 p-6 flex flex-col justify-between space-y-4 shadow-[var(--shadow-card)] home-card-hover"
+                style={{
+                  backgroundColor:
+                    idx % 3 === 0 ? "#FFE1D1" : idx % 3 === 1 ? "#FFEAAC" : "#DDD3F5",
+                  borderColor:
+                    idx % 3 === 0 ? "#F3BCA0" : idx % 3 === 1 ? "#E9C862" : "#C1B1E8",
+                }}
               >
                 <div className="space-y-3">
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--cfm-marigold-soft)] text-[var(--cfm-marigold-ink)]">

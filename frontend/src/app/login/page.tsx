@@ -2,7 +2,7 @@
 
 import React, { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { HeartHandshake, Lock, Mail, Phone, User } from "lucide-react";
+import { Heart, Lock, Mail, Phone, User } from "lucide-react";
 import { useApp } from "@/components/AppContext";
 import { LANGUAGES } from "@/lib/languages";
 import { LanguageCode } from "@/lib/types";
@@ -52,184 +52,218 @@ function LoginInner() {
     }
   };
 
+  const inputClass =
+    "w-full rounded-[16px] border-2 border-[var(--fm-border)] bg-[#FFF8ED] pl-10 pr-4 py-3 text-sm font-medium focus:outline-none focus:border-[var(--fm-forest)] focus:bg-white";
+
   return (
-    <div className="max-w-md mx-auto py-6 sm:py-12">
-      <div className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-6 sm:p-8 shadow-sm space-y-6">
-        <div className="text-center space-y-2">
-          <div className="w-12 h-12 mx-auto rounded-[12px] bg-[var(--cfm-coral)] text-white flex items-center justify-center">
-            <HeartHandshake className="w-6 h-6" />
+    <div className="w-full max-w-5xl mx-auto animate-warm-fade-up">
+      <div className="rounded-[36px] overflow-hidden shadow-[var(--shadow-lift)] border-2 border-[var(--fm-border)] grid grid-cols-1 md:grid-cols-12 bg-[var(--fm-peach)]">
+        {/* Photographic editorial side */}
+        <div className="hidden md:block md:col-span-6 relative min-h-[580px] bg-[var(--fm-forest)]">
+          <img
+            src="/images/auth-welcome.jpg"
+            alt="Family laughing together over warm tea"
+            className="w-full h-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#1E3829]/88 via-[#1E3829]/20 to-transparent" />
+          <div className="absolute top-6 left-6 inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-[#FFF8ED]/92 backdrop-blur-sm shadow-sm">
+            <div className="w-7 h-7 rounded-full bg-[var(--fm-forest)] text-[var(--fm-sun)] flex items-center justify-center">
+              <Heart className="w-4 h-4 fill-[var(--fm-sun)]" />
+            </div>
+            <span className="font-display font-extrabold text-lg text-[var(--fm-ink)]">
+              Famili
+            </span>
           </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold">
-            {tab === "login" ? "Welcome back" : "Create account"}
-          </h1>
-          <p className="text-sm text-[var(--cfm-navy-muted)]">
-            {tab === "login"
-              ? "Sign in with your email and phone number"
-              : "Use your email and phone number to get started"}
-          </p>
+          <div className="absolute bottom-8 left-8 right-8 text-[#FFF8ED] space-y-2">
+            <span className="inline-block px-3 py-1 rounded-full bg-[var(--fm-sun)] text-[var(--fm-sun-ink)] text-xs font-extrabold">
+              Warm, voice-first, multilingual
+            </span>
+            <h2 className="font-display text-3xl lg:text-4xl font-extrabold leading-[1.12]">
+              Your people, your happy place.
+            </h2>
+            <p className="text-sm text-[#FFF8ED]/90 max-w-sm">
+              Distance feels smaller when you can speak in your heart&apos;s language and hear each other right away.
+            </p>
+          </div>
         </div>
 
-        {/* Mode Switcher */}
-        <div className="grid grid-cols-2 gap-1 p-1 rounded-[12px] bg-[var(--cfm-cream)] border border-[var(--cfm-border)]">
-          <button
-            type="button"
-            onClick={() => {
-              setTab("login");
-              setError(null);
-            }}
-            className={`py-2 rounded-[10px] text-sm font-bold cursor-pointer transition-colors ${
-              tab === "login"
-                ? "bg-white text-[var(--cfm-navy)] shadow-xs"
-                : "text-[var(--cfm-navy-muted)]"
-            }`}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setTab("register");
-              setError(null);
-            }}
-            className={`py-2 rounded-[10px] text-sm font-bold cursor-pointer transition-colors ${
-              tab === "register"
-                ? "bg-white text-[var(--cfm-navy)] shadow-xs"
-                : "text-[var(--cfm-navy-muted)]"
-            }`}
-          >
-            Create Account
-          </button>
-        </div>
-
-        {error && (
-          <div className="rounded-[12px] bg-[var(--cfm-coral-soft)] border border-[var(--cfm-coral-border)] text-[var(--cfm-coral-ink)] px-4 py-3 text-sm font-medium">
-            {error}
+        {/* Auth form on warm peach surface */}
+        <div className="md:col-span-6 p-7 sm:p-10 bg-[var(--fm-peach)] flex flex-col justify-center space-y-6">
+          <div className="space-y-1.5 text-center md:text-left">
+            <div className="md:hidden w-12 h-12 mx-auto rounded-[16px] bg-[var(--fm-forest)] text-[var(--fm-sun)] flex items-center justify-center shadow-[var(--shadow-forest)] mb-3">
+              <Heart className="w-6 h-6 fill-[var(--fm-sun)]" />
+            </div>
+            <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[var(--fm-ink)]">
+              {tab === "login" ? "Welcome back" : "Come on in"}
+            </h1>
+            <p className="text-sm font-medium text-[var(--fm-ink-2)]">
+              {tab === "login"
+                ? "Sign in with your email and phone number"
+                : "Create your family space in a moment"}
+            </p>
           </div>
-        )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {tab === "register" && (
+          <div className="grid grid-cols-2 gap-1.5 p-1.5 rounded-full bg-[#FFF8ED]/75 border border-[var(--fm-border-strong)]/40">
+            <button
+              type="button"
+              onClick={() => {
+                setTab("login");
+                setError(null);
+              }}
+              className={`py-2.5 rounded-full text-sm font-bold cursor-pointer transition-all ${
+                tab === "login"
+                  ? "bg-[var(--fm-forest)] text-[#FFF8ED] shadow-sm"
+                  : "text-[var(--fm-ink-2)]"
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTab("register");
+                setError(null);
+              }}
+              className={`py-2.5 rounded-full text-sm font-bold cursor-pointer transition-all ${
+                tab === "register"
+                  ? "bg-[var(--fm-forest)] text-[#FFF8ED] shadow-sm"
+                  : "text-[var(--fm-ink-2)]"
+              }`}
+            >
+              Create Account
+            </button>
+          </div>
+
+          {error && (
+            <div className="rounded-[16px] bg-[#FFF8ED] border-2 border-[var(--fm-coral-deep)] text-[var(--fm-coral-ink)] px-4 py-3 text-sm font-bold">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {tab === "register" && (
+              <div>
+                <label className="block text-xs font-extrabold uppercase tracking-wider mb-1.5 text-[var(--fm-ink-2)]" htmlFor="auth-name">
+                  Full Name
+                </label>
+                <div className="relative">
+                  <User className="w-4 h-4 text-[var(--fm-muted)] absolute left-3.5 top-3.5" />
+                  <input
+                    id="auth-name"
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Your name"
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+            )}
+
             <div>
-              <label className="block text-xs font-bold mb-1.5" htmlFor="auth-name">
-                Full Name
+              <label className="block text-xs font-extrabold uppercase tracking-wider mb-1.5 text-[var(--fm-ink-2)]" htmlFor="auth-email">
+                Email Address
               </label>
               <div className="relative">
-                <User className="w-4 h-4 text-[var(--cfm-navy-muted)] absolute left-3.5 top-3" />
+                <Mail className="w-4 h-4 text-[var(--fm-muted)] absolute left-3.5 top-3.5" />
                 <input
-                  id="auth-name"
-                  type="text"
+                  id="auth-email"
+                  type="email"
                   required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Your name"
-                  className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--cfm-coral)]"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className={inputClass}
                 />
               </div>
             </div>
-          )}
 
-          <div>
-            <label className="block text-xs font-bold mb-1.5" htmlFor="auth-email">
-              Email Address
-            </label>
-            <div className="relative">
-              <Mail className="w-4 h-4 text-[var(--cfm-navy-muted)] absolute left-3.5 top-3" />
-              <input
-                id="auth-email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--cfm-coral)]"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold mb-1.5" htmlFor="auth-phone">
-              Phone Number
-            </label>
-            <div className="relative">
-              <Phone className="w-4 h-4 text-[var(--cfm-navy-muted)] absolute left-3.5 top-3" />
-              <input
-                id="auth-phone"
-                type="tel"
-                required
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+91 98765 43210"
-                className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--cfm-coral)]"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold mb-1.5" htmlFor="auth-pass">
-              Password
-            </label>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-[var(--cfm-navy-muted)] absolute left-3.5 top-3" />
-              <input
-                id="auth-pass"
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={tab === "register" ? "At least 6 characters" : "Your password"}
-                className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--cfm-coral)]"
-              />
-            </div>
-          </div>
-
-          {tab === "register" && (
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-bold mb-1.5" htmlFor="auth-city">
-                  City
-                </label>
+            <div>
+              <label className="block text-xs font-extrabold uppercase tracking-wider mb-1.5 text-[var(--fm-ink-2)]" htmlFor="auth-phone">
+                Phone Number
+              </label>
+              <div className="relative">
+                <Phone className="w-4 h-4 text-[var(--fm-muted)] absolute left-3.5 top-3.5" />
                 <input
-                  id="auth-city"
-                  type="text"
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  placeholder="Optional"
-                  className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--cfm-coral)]"
+                  id="auth-phone"
+                  type="tel"
+                  required
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="+91 98765 43210"
+                  className={inputClass}
                 />
               </div>
-              <div>
-                <label className="block text-xs font-bold mb-1.5" htmlFor="auth-lang">
-                  Language
-                </label>
-                <select
-                  id="auth-lang"
-                  value={language}
-                  onChange={(e) => setLanguage(e.target.value as LanguageCode)}
-                  className="w-full rounded-[10px] border border-[var(--cfm-border)] bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--cfm-coral)]"
-                >
-                  {LANGUAGES.map((l) => (
-                    <option key={l.code} value={l.code}>
-                      {l.name}
-                    </option>
-                  ))}
-                </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-extrabold uppercase tracking-wider mb-1.5 text-[var(--fm-ink-2)]" htmlFor="auth-pass">
+                Password
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-[var(--fm-muted)] absolute left-3.5 top-3.5" />
+                <input
+                  id="auth-pass"
+                  type="password"
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={tab === "register" ? "At least 6 characters" : "Your password"}
+                  className={inputClass}
+                />
               </div>
             </div>
-          )}
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full py-3 rounded-[12px] bg-[var(--cfm-coral)] hover:bg-[var(--cfm-coral-hover)] text-white font-bold text-sm sm:text-base shadow-sm cursor-pointer disabled:opacity-60"
-          >
-            {submitting
-              ? "Please wait..."
-              : tab === "login"
-              ? "Sign In"
-              : "Create Account"}
-          </button>
-        </form>
+            {tab === "register" && (
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-extrabold uppercase tracking-wider mb-1.5 text-[var(--fm-ink-2)]" htmlFor="auth-city">
+                    City
+                  </label>
+                  <input
+                    id="auth-city"
+                    type="text"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    placeholder="Optional"
+                    className="w-full rounded-[16px] border-2 border-[var(--fm-border)] bg-[#FFF8ED] px-4 py-3 text-sm font-medium focus:outline-none focus:border-[var(--fm-forest)] focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-extrabold uppercase tracking-wider mb-1.5 text-[var(--fm-ink-2)]" htmlFor="auth-lang">
+                    Language
+                  </label>
+                  <select
+                    id="auth-lang"
+                    value={language}
+                    onChange={(e) => setLanguage(e.target.value as LanguageCode)}
+                    className="w-full rounded-[16px] border-2 border-[var(--fm-border)] bg-[#FFF8ED] px-3.5 py-3 text-sm font-medium focus:outline-none focus:border-[var(--fm-forest)] focus:bg-white"
+                  >
+                    {LANGUAGES.map((l) => (
+                      <option key={l.code} value={l.code}>
+                        {l.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full py-4 rounded-full home-btn-coral font-bold text-base cursor-pointer disabled:opacity-60"
+            >
+              {submitting
+                ? "Please wait..."
+                : tab === "login"
+                ? "Enter Your Home"
+                : "Create Family Home"}
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   );
@@ -239,7 +273,7 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="max-w-md mx-auto h-96 rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] animate-pulse" />
+        <div className="w-full max-w-5xl mx-auto h-96 rounded-[36px] bg-[var(--fm-peach)]/60 animate-pulse" />
       }
     >
       <LoginInner />

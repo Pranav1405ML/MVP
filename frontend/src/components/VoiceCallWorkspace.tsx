@@ -24,6 +24,7 @@ import { ConversationStarter, FamilyMember, LanguageCode } from "@/lib/types";
 import { useApp } from "./AppContext";
 import { FamilyAvatar } from "./FamilyAvatar";
 import { ModeBadge } from "./ModeBadge";
+import { AudioWaveform } from "./FamiliIllustrations";
 
 interface CaptionEntry {
   id: string;
@@ -416,29 +417,43 @@ export function VoiceCallWorkspace({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Call + Live Captions */}
         <section className="lg:col-span-7 space-y-4">
-          <div className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm">
+          <div
+            className="rounded-[28px] border border-[var(--fm-border)] p-5 sm:p-6 shadow-[var(--shadow-card)]"
+            style={{
+              background:
+                "linear-gradient(155deg, #FFFBF6 0%, #FFF2EA 58%, #FFF7E0 100%)",
+            }}
+          >
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-4">
                 <div className={callState === "connected" ? "animate-gentle-pulse" : ""}>
-                  <FamilyAvatar style={member.avatar_style} size={senior ? 76 : 60} />
+                  <FamilyAvatar style={member.avatar_style} size={senior ? 78 : 66} />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
                     <span
-                      className={`inline-block w-2 h-2 rounded-full ${
+                      className={`inline-block w-2.5 h-2.5 rounded-full ${
                         callState === "connected"
-                          ? "bg-[var(--cfm-sage)]"
+                          ? "bg-[var(--fm-leaf)]"
                           : callState === "connecting"
-                          ? "bg-[var(--cfm-marigold)]"
-                          : "bg-slate-400"
+                          ? "bg-[var(--fm-sun)]"
+                          : "bg-stone-400"
                       }`}
                     />
-                    <span className="text-xs font-bold text-[var(--cfm-navy-muted)]">
+                    <span className="font-mono-label text-xs font-bold text-[var(--fm-ink-2)]">
                       {callState === "connected" ? formattedTimer : callState}
                     </span>
+                    <AudioWaveform
+                      active={callState === "connected" && !muted}
+                      tone="coral"
+                      bars={5}
+                      height={14}
+                    />
                   </div>
-                  <h1 className="font-display text-2xl font-bold">{member.name}</h1>
-                  <p className="text-xs text-[var(--cfm-navy-muted)]">
+                  <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[var(--fm-ink)]">
+                    {member.name}
+                  </h1>
+                  <p className="text-xs font-semibold text-[var(--fm-muted)]">
                     {member.relationship}
                     {member.location ? ` • ${member.location}` : ""}
                   </p>
@@ -449,10 +464,10 @@ export function VoiceCallWorkspace({
                 <button
                   type="button"
                   onClick={toggleMute}
-                  className={`inline-flex items-center gap-1.5 rounded-[12px] font-bold border px-4 py-2.5 text-sm cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 rounded-full font-bold border px-4 py-2.5 text-sm cursor-pointer ${
                     muted
-                      ? "bg-[var(--cfm-coral-soft)] text-[var(--cfm-coral-danger)] border-[var(--cfm-coral-border)]"
-                      : "bg-white text-[var(--cfm-navy)] border-[var(--cfm-border)]"
+                      ? "bg-[var(--fm-coral-soft)] text-[var(--fm-coral-ink)] border-[var(--fm-coral-border)]"
+                      : "bg-[var(--fm-leaf-soft)] text-[var(--fm-leaf-ink)] border-[var(--fm-leaf-border)]"
                   }`}
                 >
                   {muted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
@@ -462,7 +477,7 @@ export function VoiceCallWorkspace({
                 <button
                   type="button"
                   onClick={handleEndCall}
-                  className="inline-flex items-center gap-1.5 rounded-[12px] bg-[var(--cfm-coral-dark)] hover:bg-[var(--cfm-coral-danger-hover)] text-white font-bold px-5 py-2.5 text-sm cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--fm-coral-deep)] hover:bg-[var(--cfm-coral-danger-hover)] text-white font-bold px-5 py-2.5 text-sm cursor-pointer shadow-[var(--shadow-coral)]"
                 >
                   <PhoneOff className="w-4 h-4" />
                   End
@@ -508,7 +523,7 @@ export function VoiceCallWorkspace({
           </div>
 
           {/* Captions Box */}
-          <div className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm space-y-4">
+          <div className="home-card p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-bold">Live Captions</h2>
               <span className="text-xs font-semibold text-[var(--cfm-navy-muted)]">
@@ -596,7 +611,7 @@ export function VoiceCallWorkspace({
 
         {/* Right: AI Starters */}
         <aside className="lg:col-span-5">
-          <div className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm space-y-4">
+          <div className="home-card p-5 sm:p-6 space-y-4">
             <div className="flex items-center gap-2 font-display text-lg font-bold">
               <Sparkles className="w-4 h-4 text-[var(--cfm-coral)]" />
               Conversation Prompts

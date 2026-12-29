@@ -45,6 +45,8 @@ import {
 } from "@/lib/types";
 import { useApp } from "./AppContext";
 import { ModeBadge } from "./ModeBadge";
+import { AudioWaveform } from "./FamiliIllustrations";
+import { FamilyAvatar } from "./FamilyAvatar";
 
 export function LiveCallRoom({ callId }: { callId: string }) {
   const { user, systemStatus } = useApp();
@@ -1021,33 +1023,67 @@ export function LiveCallRoom({ callId }: { callId: string }) {
   ).padStart(2, "0")}`;
 
   return (
-    <div className="space-y-5">
+    <div
+      className="min-h-screen w-full px-4 sm:px-6 lg:px-10 py-5 sm:py-7 space-y-5 transition-colors duration-500"
+      style={{
+        background:
+          listenMode === "original" && session.status === "accepted"
+            ? "linear-gradient(155deg, #254333 0%, #355C46 58%, #47785C 100%)"
+            : "linear-gradient(155deg, #C4472D 0%, #E66449 48%, #F4976C 100%)",
+      }}
+    >
+      <div className="max-w-6xl mx-auto space-y-5">
       <div className="flex items-center justify-between gap-3">
         <Link
           href="/"
-          className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--cfm-navy-muted)]"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#FFF8ED]/20 hover:bg-[#FFF8ED]/30 backdrop-blur-sm text-sm font-bold text-[#FFF8ED]"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back
+          Back Home
         </Link>
         <ModeBadge mode={systemStatus?.mode ?? "demo"} />
       </div>
 
       {/* Ringing / Declined / Ended States */}
       {session.status === "ringing" && (
-        <div className="max-w-md mx-auto rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-8 text-center space-y-5 shadow-sm">
-          <div className="w-16 h-16 mx-auto rounded-full bg-[var(--cfm-coral-soft)] text-[var(--cfm-coral)] flex items-center justify-center animate-gentle-pulse">
-            <Mic className="w-8 h-8" />
+        <div
+          className="max-w-md mx-auto rounded-[28px] border border-[var(--fm-coral-border)] p-9 text-center space-y-6 shadow-[var(--shadow-lift)] animate-warm-fade-up relative overflow-hidden"
+          style={{
+            background:
+              "linear-gradient(160deg, #FFFBF6 0%, #FFF1E8 55%, #FFF7DE 100%)",
+          }}
+        >
+          <div className="relative flex flex-col items-center">
+            <div className="relative w-28 h-28 flex items-center justify-center">
+              <span className="absolute inset-0 rounded-full bg-[var(--fm-coral)]/20 animate-ring-ripple" />
+              <div className="relative rounded-[28px] p-1 bg-white shadow-[var(--shadow-card)]">
+                <FamilyAvatar
+                  style={isCaller ? "warm-mom" : "warm-dad"}
+                  size={84}
+                />
+              </div>
+            </div>
+            <div className="mt-4">
+              <AudioWaveform
+                active={Boolean(session.callee_registered)}
+                tone="coral"
+                bars={7}
+                height={24}
+              />
+            </div>
           </div>
           <div>
-            <h1 className="font-display text-2xl font-bold">
+            <span className="inline-block px-3 py-1 rounded-full bg-[var(--fm-sun-soft)] text-[var(--fm-sun-ink)] text-xs font-bold mb-2">
+              {session.callee_registered ? "Calling family..." : "Not yet joined"}
+            </span>
+            <h1 className="font-display text-3xl font-extrabold text-[var(--fm-ink)]">
               {session.callee_registered
                 ? `Ringing ${partnerName}...`
                 : `${partnerName} hasn't joined Famili`}
             </h1>
-            <p className="text-sm text-[var(--cfm-navy-muted)] mt-1">
+            <p className="text-sm text-[var(--fm-ink-2)] mt-1.5">
               {session.callee_registered
-                ? `Waiting for ${partnerName} to accept on their device.`
+                ? `Waiting for ${partnerName} to pick up on their device.`
                 : "Add their registered email or phone number on their profile card so you can ring them directly."}
             </p>
           </div>
@@ -1055,7 +1091,7 @@ export function LiveCallRoom({ callId }: { callId: string }) {
           <button
             type="button"
             onClick={handleEndCall}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-[12px] bg-[var(--cfm-coral-dark)] text-white text-sm font-bold cursor-pointer"
+            className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-[var(--fm-coral-deep)] hover:bg-[var(--cfm-coral-danger-hover)] text-white text-sm font-bold cursor-pointer shadow-[var(--shadow-coral)]"
           >
             <PhoneOff className="w-4 h-4" />
             Cancel Call
@@ -1064,25 +1100,27 @@ export function LiveCallRoom({ callId }: { callId: string }) {
       )}
 
       {session.status === "declined" && (
-        <div className="max-w-md mx-auto rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-8 text-center space-y-4 shadow-sm">
-          <h1 className="font-display text-2xl font-bold">{partnerName} declined</h1>
+        <div className="max-w-md mx-auto home-card p-9 text-center space-y-4">
+          <h1 className="font-display text-2xl font-extrabold">{partnerName} couldn&apos;t pick up</h1>
+          <p className="text-sm text-[var(--fm-muted)]">You can try again later or send a quick voice postcard.</p>
           <Link
             href="/"
-            className="inline-block px-5 py-2.5 rounded-[10px] bg-[var(--cfm-coral)] text-white text-sm font-bold"
+            className="inline-block px-6 py-3 rounded-full home-btn-coral text-sm font-bold"
           >
-            Back to Dashboard
+            Back Home
           </Link>
         </div>
       )}
 
       {session.status === "ended" && !showConsentModal && (
-        <div className="max-w-md mx-auto rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-8 text-center space-y-4 shadow-sm">
-          <h1 className="font-display text-2xl font-bold">Call Ended</h1>
+        <div className="max-w-md mx-auto home-card p-9 text-center space-y-4">
+          <h1 className="font-display text-2xl font-extrabold">Call Ended</h1>
+          <p className="text-sm text-[var(--fm-muted)]">Hope that hello made your day a little warmer.</p>
           <Link
             href="/"
-            className="inline-block px-5 py-2.5 rounded-[10px] bg-[var(--cfm-coral)] text-white text-sm font-bold"
+            className="inline-block px-6 py-3 rounded-full home-btn-coral text-sm font-bold"
           >
-            Back to Dashboard
+            Back Home
           </Link>
         </div>
       )}
@@ -1097,30 +1135,59 @@ export function LiveCallRoom({ callId }: { callId: string }) {
             className="w-0 h-0 opacity-0 pointer-events-none"
           />
           <section className="lg:col-span-7 space-y-4">
-            <div className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="inline-block w-2.5 h-2.5 rounded-full bg-[var(--cfm-sage)]" />
-                    <span className="text-xs font-bold text-[var(--cfm-sage)]">
-                      Connected • {formattedTimer}
-                    </span>
+            <div
+              className="rounded-[28px] border border-[var(--fm-border)] p-5 sm:p-6 shadow-[var(--shadow-card)] space-y-5"
+              style={{
+                background:
+                  listenMode === "translated"
+                    ? "linear-gradient(155deg, #FFFBF6 0%, #FFF2EA 60%, #FFF7E0 100%)"
+                    : "linear-gradient(155deg, #FFFBF6 0%, #EFF9F3 60%, #E8F3FC 100%)",
+              }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-4">
+                  <div className="relative">
+                    {(speaking || partnerVoiceState?.speaking) && (
+                      <span className="absolute -inset-1.5 rounded-[24px] border-2 border-[var(--fm-coral)]/50 animate-gentle-pulse" />
+                    )}
+                    <FamilyAvatar
+                      style={isCaller ? "warm-mom" : "warm-dad"}
+                      size={senior ? 78 : 66}
+                    />
                   </div>
-                  <h1 className="font-display text-2xl font-bold mt-0.5">{partnerName}</h1>
-                  <p className="text-xs text-[var(--cfm-navy-muted)]">
-                    Speaking {getLanguageMeta(partnerLang).name}
-                  </p>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="inline-block w-2.5 h-2.5 rounded-full bg-[var(--fm-leaf)] animate-gentle-pulse" />
+                      <span className="font-mono-label text-xs font-bold text-[var(--fm-leaf-ink)]">
+                        Connected • {formattedTimer}
+                      </span>
+                    </div>
+                    <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[var(--fm-ink)] mt-0.5">
+                      {partnerName}
+                    </h1>
+                    <div className="flex items-center gap-2.5 mt-0.5">
+                      <p className="text-xs font-semibold text-[var(--fm-muted)]">
+                        Speaks {getLanguageMeta(partnerLang).name}
+                      </p>
+                      <AudioWaveform
+                        active={Boolean(speaking || partnerVoiceState?.speaking || translatingVoice)}
+                        tone={listenMode === "translated" ? "coral" : "leaf"}
+                        bars={5}
+                        height={16}
+                      />
+                    </div>
+                  </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <button
                     type="button"
                     onClick={toggleMute}
                     disabled={micStatus === "unsupported" || micStatus === "blocked"}
-                    className={`inline-flex items-center gap-1.5 rounded-[12px] font-bold px-4 py-2.5 text-sm cursor-pointer disabled:opacity-50 ${
+                    className={`inline-flex items-center gap-2 rounded-full font-bold px-5 py-3 text-sm cursor-pointer disabled:opacity-50 ${
                       muted
-                        ? "bg-[var(--cfm-coral-soft)] text-[var(--cfm-coral-ink)] border border-[var(--cfm-coral-tint)]"
-                        : "bg-[var(--cfm-sage-soft)] text-[var(--cfm-sage-ink)] border border-[var(--cfm-sage-border)]"
+                        ? "bg-[var(--fm-coral-soft)] text-[var(--fm-coral-ink)] border border-[var(--fm-coral-border)]"
+                        : "bg-[var(--fm-leaf-soft)] text-[var(--fm-leaf-ink)] border border-[var(--fm-leaf-border)]"
                     }`}
                   >
                     {muted ? (
@@ -1139,7 +1206,7 @@ export function LiveCallRoom({ callId }: { callId: string }) {
                   <button
                     type="button"
                     onClick={handleEndCall}
-                    className="inline-flex items-center gap-1.5 rounded-[12px] bg-[var(--cfm-coral-dark)] hover:bg-[var(--cfm-coral-danger-hover)] text-white font-bold px-5 py-2.5 text-sm cursor-pointer"
+                    className="inline-flex items-center gap-2 rounded-full bg-[var(--fm-coral-deep)] hover:bg-[var(--cfm-coral-danger-hover)] text-white font-bold px-5 py-3 text-sm cursor-pointer shadow-[var(--shadow-coral)]"
                   >
                     <PhoneOff className="w-4 h-4" />
                     End Call
@@ -1148,12 +1215,12 @@ export function LiveCallRoom({ callId }: { callId: string }) {
               </div>
 
               {/* Continuous Audio Mode Toggle: Translated Voice vs Original Voice (No Filter) */}
-              <div className="rounded-[12px] bg-[var(--cfm-cream)] border border-[var(--cfm-border)] p-3 space-y-2.5">
+              <div className="rounded-[20px] bg-[var(--fm-paper)]/85 border border-[var(--fm-border)] p-3.5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-[var(--cfm-navy-muted)]">
+                  <span className="text-xs font-bold text-[var(--fm-ink-2)]">
                     How you listen to {partnerName}
                   </span>
-                  <span className="text-[11px] font-semibold text-[var(--cfm-navy-muted)]">
+                  <span className="text-[11px] font-semibold text-[var(--fm-muted)]">
                     {rtcStatus === "connected"
                       ? "Direct live audio"
                       : listenMode === "original"
@@ -1164,14 +1231,14 @@ export function LiveCallRoom({ callId }: { callId: string }) {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-1.5 bg-white p-1 rounded-[10px] border border-[var(--cfm-border)]">
+                <div className="grid grid-cols-2 gap-1.5 bg-[var(--fm-ivory-warm)] p-1 rounded-full border border-[var(--fm-border)]">
                   <button
                     type="button"
                     onClick={() => handleListenModeChange("translated")}
-                    className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-[8px] text-xs font-bold cursor-pointer transition-colors ${
+                    className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full text-xs font-bold cursor-pointer transition-all ${
                       listenMode === "translated"
-                        ? "bg-[var(--cfm-coral)] text-white"
-                        : "text-[var(--cfm-navy-muted)] hover:bg-[var(--cfm-cream)]"
+                        ? "bg-[var(--fm-coral)] text-white shadow-xs"
+                        : "text-[var(--fm-muted)] hover:text-[var(--fm-ink)]"
                     }`}
                   >
                     <Sparkles className="w-3.5 h-3.5" />
@@ -1180,14 +1247,14 @@ export function LiveCallRoom({ callId }: { callId: string }) {
                   <button
                     type="button"
                     onClick={() => handleListenModeChange("original")}
-                    className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-[8px] text-xs font-bold cursor-pointer transition-colors ${
+                    className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full text-xs font-bold cursor-pointer transition-all ${
                       listenMode === "original"
-                        ? "bg-[var(--cfm-navy)] text-white"
-                        : "text-[var(--cfm-navy-muted)] hover:bg-[var(--cfm-cream)]"
+                        ? "bg-[var(--fm-leaf)] text-white shadow-xs"
+                        : "text-[var(--fm-muted)] hover:text-[var(--fm-ink)]"
                     }`}
                   >
                     <Radio className="w-3.5 h-3.5" />
-                    Original Voice (No Filter)
+                    Original Voice
                   </button>
                 </div>
 
@@ -1279,7 +1346,7 @@ export function LiveCallRoom({ callId }: { callId: string }) {
             </div>
 
             {/* Live Directional Captions & Shared Media */}
-            <div className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm space-y-4">
+            <div className="home-card p-5 sm:p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="font-display text-lg font-bold">Live Captions &amp; Sharing</h2>
                 <span className="text-xs font-semibold text-[var(--cfm-navy-muted)]">
@@ -1556,7 +1623,7 @@ export function LiveCallRoom({ callId }: { callId: string }) {
           {/* AI Prompts for Caller */}
           {isCaller && (
             <aside className="lg:col-span-5">
-              <div className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-5 shadow-sm space-y-4">
+              <div className="home-card p-5 sm:p-6 space-y-4">
                 <div className="flex items-center gap-2 font-display text-lg font-bold">
                   <Sparkles className="w-4 h-4 text-[var(--cfm-coral)]" />
                   Conversation Prompts
@@ -1818,6 +1885,7 @@ export function LiveCallRoom({ callId }: { callId: string }) {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }

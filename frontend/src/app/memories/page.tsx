@@ -30,26 +30,40 @@ import { useApp } from "@/components/AppContext";
 
 const TYPE_META: Record<
   MemoryType,
-  { label: string; badgeClass: string; icon: React.ComponentType<{ className?: string }> }
+  {
+    label: string;
+    badgeClass: string;
+    cardBg: string;
+    cardBorder: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }
 > = {
   general: {
     label: "Moment",
-    badgeClass: "bg-[var(--cfm-sand)] text-[var(--cfm-navy)]",
+    badgeClass: "bg-[#FFF8ED] text-[var(--fm-lavender-ink)]",
+    cardBg: "#DDD3F5",
+    cardBorder: "#C1B1E8",
     icon: BookHeart,
   },
   story: {
-    label: "Story / Blessing",
-    badgeClass: "bg-[var(--cfm-marigold-soft)] text-[var(--cfm-marigold-ink)]",
+    label: "Story & Blessing",
+    badgeClass: "bg-[#FFF8ED] text-[var(--fm-sun-ink)]",
+    cardBg: "#FFEAAC",
+    cardBorder: "#EDD074",
     icon: Sparkles,
   },
   recipe: {
     label: "Family Recipe",
-    badgeClass: "bg-[var(--cfm-coral-soft)] text-[var(--cfm-coral-ink)]",
+    badgeClass: "bg-[#FFF8ED] text-[var(--fm-coral-ink)]",
+    cardBg: "#FFE1D1",
+    cardBorder: "#F3BCA0",
     icon: ChefHat,
   },
   care_note: {
     label: "Care & Health",
-    badgeClass: "bg-[var(--cfm-sage-soft)] text-[var(--cfm-sage-ink)]",
+    badgeClass: "bg-[#FFF8ED] text-[var(--fm-forest)]",
+    cardBg: "#C9DFB6",
+    cardBorder: "#A3C48A",
     icon: Stethoscope,
   },
 };
@@ -219,40 +233,60 @@ export default function MemoriesPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-display text-3xl font-bold">
-          {senior ? "Memory Book" : "Memory Journal"}
-        </h1>
+    <div className="space-y-7 animate-warm-fade-up">
+      {/* Scrapbook Photographic Hero Banner */}
+      <section className="relative overflow-hidden rounded-[36px] min-h-[210px] sm:min-h-[240px] flex items-end shadow-[var(--shadow-lift)] bg-[var(--fm-forest)]">
+        <img
+          src="/images/memories-banner.jpg"
+          alt="Family photo album and keepsakes on a sunlit linen table"
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#2B221D]/85 via-[#2B221D]/38 to-transparent" />
+        <div className="relative z-10 w-full p-6 sm:p-9 flex flex-wrap items-end justify-between gap-4 text-[#FFF8ED]">
+          <div className="space-y-1.5">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--fm-lavender)] text-[var(--fm-lavender-ink)] text-[11px] font-extrabold uppercase tracking-wider">
+              <BookHeart className="w-3.5 h-3.5" />
+              Shared Scrapbook
+            </span>
+            <h1 className="font-display text-3xl sm:text-5xl font-extrabold leading-tight">
+              {senior ? "Memory Book" : "Family Memories"}
+            </h1>
+            {!senior && (
+              <p className="text-sm sm:text-base text-[#FFF8ED]/90 max-w-xl">
+                Stories, recipes, voice blessings, and favorite snapshots — like flipping through a cherished family album.
+              </p>
+            )}
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {!senior && members.length > 0 && (
-            <select
-              value={filterMember}
-              onChange={(e) => setFilterMember(e.target.value)}
-              className="rounded-[10px] border border-[var(--cfm-border)] bg-white px-3.5 py-2 text-sm font-semibold"
-            >
-              <option value="">All Members</option>
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-          )}
+          <div className="flex flex-wrap items-center gap-2.5">
+            {!senior && members.length > 0 && (
+              <select
+                value={filterMember}
+                onChange={(e) => setFilterMember(e.target.value)}
+                className="rounded-full bg-[#FFF8ED] text-[var(--fm-ink)] px-4 py-2.5 text-sm font-bold shadow-sm cursor-pointer"
+              >
+                <option value="">All Loved Ones</option>
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+            )}
 
-          {!senior && members.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowAdd((s) => !s)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-[var(--cfm-coral)] text-white text-sm font-bold cursor-pointer"
-            >
-              <PlusCircle className="w-4 h-4" />
-              Add Memory
-            </button>
-          )}
+            {!senior && members.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowAdd((s) => !s)}
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full home-btn-coral text-sm font-bold cursor-pointer"
+              >
+                <PlusCircle className="w-4 h-4" />
+                Save a Memory
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      </section>
 
       {/* Type Filter Tabs */}
       {!senior && (
@@ -478,23 +512,47 @@ export default function MemoriesPage() {
       )}
 
       {loading ? (
-        <div className="h-40 rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] animate-pulse" />
+        <div className="h-56 rounded-[32px] bg-[var(--fm-lavender)]/60 animate-pulse" />
       ) : memories.length === 0 ? (
-        <div className="rounded-[14px] bg-[var(--cfm-paper)] border border-[var(--cfm-border)] p-10 text-center space-y-3">
-          <BookHeart className="w-9 h-9 mx-auto text-[var(--cfm-coral)]" />
-          <p className="font-semibold">
-            {members.length === 0
-              ? "Add a family member or accept a shared memory to view it here."
-              : "No memories saved for this filter yet."}
-          </p>
-          {members.length === 0 && (
-            <Link
-              href="/family/new"
-              className="inline-block px-5 py-2.5 rounded-[10px] bg-[var(--cfm-coral)] text-white text-sm font-bold"
-            >
-              Add Family Member
-            </Link>
-          )}
+        <div className="rounded-[32px] bg-[var(--fm-lavender)] border-2 border-[#C1B1E8] overflow-hidden grid grid-cols-1 md:grid-cols-12 items-center shadow-[var(--shadow-card)]">
+          <div className="md:col-span-5 h-60 md:h-full">
+            <img
+              src="/images/empty-memories.jpg"
+              alt="Open family scrapbook waiting for your first moment"
+              className="w-full h-full object-cover"
+            />
+          </div>
+          <div className="md:col-span-7 p-8 sm:p-10 space-y-4">
+            <h2 className="font-display text-3xl font-extrabold text-[var(--fm-ink)]">
+              {members.length === 0
+                ? "Your family story starts here."
+                : "No memories yet. Save your first little moment!"}
+            </h2>
+            <p className="text-sm sm:text-base font-medium text-[var(--fm-ink-2)] max-w-md">
+              {members.length === 0
+                ? "Add a family member or accept a shared memory to start filling your scrapbook."
+                : "Capture a story, a family recipe, or a voice blessing you never want to forget."}
+            </p>
+            {members.length === 0 ? (
+              <Link
+                href="/family/new"
+                className="inline-block px-7 py-3.5 rounded-full home-btn-forest text-sm font-bold"
+              >
+                Add Family Member
+              </Link>
+            ) : (
+              !senior && (
+                <button
+                  type="button"
+                  onClick={() => setShowAdd(true)}
+                  className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full home-btn-coral text-sm font-bold cursor-pointer"
+                >
+                  <PlusCircle className="w-4 h-4" />
+                  Save Your First Memory
+                </button>
+              )
+            )}
+          </div>
         </div>
       ) : (
         <div className="space-y-4">
@@ -507,9 +565,13 @@ export default function MemoriesPage() {
             return (
               <article
                 key={entry.id}
-                className={`rounded-[14px] bg-[var(--cfm-paper)] border p-5 shadow-sm space-y-3 ${
-                  senior ? "border-2 border-[var(--cfm-navy)]" : "border-[var(--cfm-border)]"
+                className={`rounded-[30px] border-2 p-5 sm:p-7 space-y-4 shadow-[var(--shadow-card)] ${
+                  senior ? "border-[var(--fm-ink)]" : ""
                 }`}
+                style={{
+                  backgroundColor: typeInfo.cardBg,
+                  borderColor: senior ? "var(--fm-ink)" : typeInfo.cardBorder,
+                }}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-1">

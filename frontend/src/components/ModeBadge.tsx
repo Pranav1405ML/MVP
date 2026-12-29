@@ -15,10 +15,11 @@ export function ModeBadge({
   if (mode === "live") {
     return (
       <span
-        className={`inline-flex items-center gap-1.5 rounded-full bg-[var(--cfm-sage-soft)] text-[var(--cfm-sage-ink)] border border-[var(--cfm-sage-border)] font-semibold ${
-          compact ? "px-2.5 py-0.5 text-xs" : "px-3 py-1 text-xs"
+        className={`inline-flex items-center gap-1.5 rounded-full bg-[var(--fm-leaf-soft)] text-[var(--fm-leaf-ink)] border border-[var(--fm-leaf-border)] font-bold ${
+          compact ? "px-2.5 py-0.5 text-[11px]" : "px-3.5 py-1 text-xs"
         }`}
       >
+        <span className="w-2 h-2 rounded-full bg-[var(--fm-leaf)] animate-gentle-pulse" />
         <Radio className="w-3.5 h-3.5" />
         {label || "Live Sarvam AI"}
       </span>
@@ -27,12 +28,12 @@ export function ModeBadge({
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full bg-[var(--cfm-marigold-soft)] text-[var(--cfm-marigold-ink-soft)] border border-[var(--cfm-marigold-border-light)] font-semibold ${
-        compact ? "px-2.5 py-0.5 text-xs" : "px-3 py-1 text-xs"
+      className={`inline-flex items-center gap-1.5 rounded-full bg-[var(--fm-sun-soft)] text-[var(--fm-sun-ink)] border border-[var(--fm-sun-border)] font-bold ${
+        compact ? "px-2.5 py-0.5 text-[11px]" : "px-3.5 py-1 text-xs"
       }`}
     >
       <Sparkles className="w-3.5 h-3.5" />
-      {label || "Demo Mode (Simulated)"}
+      {label || "Demo Mode"}
     </span>
   );
 }
